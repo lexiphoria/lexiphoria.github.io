@@ -100,6 +100,17 @@
               </div>
               <span id="examIdioms-progress-text" class="stage-card-score" style="margin-top: 10px; font-size: 0.8rem; color: var(--muted);">Progress: 0%</span>
             </div>
+
+            <!-- Extra 5: HSGQG LEXICO-GRAMMAR (14 Practice Tests, 2.077 câu) -->
+            <div class="topic-card" id="card-hsgqg" data-topic="hsgqg" onclick="openHsgqgHub()">
+              <span class="topic-icon">🏆</span>
+              <h3 class="topic-title">HSGQG LEXICO-GRAMMAR</h3>
+              <p class="topic-meta">2.077 Câu trắc nghiệm Từ vựng – Ngữ pháp HSGQG chia thành 14 Practice Tests (150 câu/đề).</p>
+              <div class="topic-progress-container">
+                <div id="hsgqg-progress-fill" class="topic-progress-fill"></div>
+              </div>
+              <span id="hsgqg-progress-text" class="stage-card-score" style="margin-top: 10px; font-size: 0.8rem; color: var(--muted);">Progress: 0%</span>
+            </div>
           </div>
         </aside>
 
@@ -215,6 +226,21 @@
       </div>
     </div>
 
+    <!-- 1.6. HSGQG LEXICO-GRAMMAR HUB SCREEN (14 PRACTICE TESTS) -->
+    <div id="hsgqg-screen" class="glass-panel" style="display: none;">
+      <div class="mode-header">
+        <button class="btn-back" onclick="goToDashboard()">← Back to Dashboard</button>
+        <span class="current-topic-badge badge-terminology" id="hsgqg-hub-badge">🏆 HSGQG LEXICO-GRAMMAR</span>
+      </div>
+
+      <h2 style="font-size: 1.5rem; color: var(--folk-ink-strong, #1A1412); font-weight: 700; margin-bottom: 8px;">HSGQG Lexico-Grammar Practice Tests</h2>
+      <p class="subtitle" style="text-align: left; margin-bottom: 25px;">Tuyển tập 2.077 câu trắc nghiệm Từ vựng – Ngữ pháp HSG Quốc gia, chia thành 14 Practice Tests (150 câu/đề; Test 14 gồm 127 câu).</p>
+
+      <div class="terminology-grid" id="hsgqg-tests-grid">
+        <!-- Populated dynamically for Practice Tests 01–14 -->
+      </div>
+    </div>
+
     <!-- 2. MODE SELECTION SCREEN -->
     <div id="mode-screen" class="glass-panel" style="display: none;">
       <div class="mode-header">
@@ -227,7 +253,7 @@
 
       <div class="modes-grid">
         <!-- Card Mode 1: Flashcard -->
-        <div class="mode-card" onclick="startMode('flashcard')">
+        <div class="mode-card" id="mode-card-flashcard" onclick="startMode('flashcard')">
           <div class="mode-card-icon" style="color: #a78bfa;">📇</div>
           <div class="mode-card-body">
             <h4 class="mode-card-title">3D Flashcards</h4>
@@ -236,7 +262,7 @@
         </div>
 
         <!-- Card Mode 2: Quiz -->
-        <div class="mode-card" onclick="startMode('multipleChoice')">
+        <div class="mode-card" id="mode-card-quiz" onclick="startMode('multipleChoice')">
           <div class="mode-card-icon" style="color: #60a5fa;">📝</div>
           <div class="mode-card-body">
             <h4 class="mode-card-title">Meaning Quiz</h4>
@@ -596,6 +622,7 @@
   <script src="js/vocabulary_extras.js?v=1.0.4"></script>
   <script src="js/exam_idioms_data.js?v=6.0.0"></script>
   <script src="js/exam_idioms_vocab.js?v=1.0.0"></script>
+  <script src="js/hsgqg_lexico_data.js?v=1.0.0"></script>
 
   <!-- Main Game logic script -->
   <script>
@@ -820,6 +847,37 @@
         termFillEl.style.width = `${termPct}%`;
         termTextEl.innerText = `Progress: ${termPct}% (${termLearned}/${termTotal})`;
       }
+
+      // Consolidated HSGQG Lexico-Grammar Progress (14 Practice Tests)
+      const hsgqgTopics = Array.from({ length: 14 }, (_, i) => `hsgqgTest${String(i + 1).padStart(2, '0')}`);
+      let hsgqgTotal = 0;
+      let hsgqgLearned = 0;
+      hsgqgTopics.forEach(tid => {
+        const words = (typeof vocabularyData !== 'undefined' && vocabularyData[tid]) ? vocabularyData[tid] : [];
+        const cnt = words.length;
+        let done = 0;
+        words.forEach(w => {
+          if (progress.learned[`${tid}_${w.id || w.word}`]) {
+            done++;
+          }
+        });
+        hsgqgTotal += cnt;
+        hsgqgLearned += done;
+        const fillEl = document.getElementById(`${tid}-progress-fill`);
+        const textEl = document.getElementById(`${tid}-progress-text`);
+        if (fillEl && textEl && cnt > 0) {
+          const pct = Math.round((done / cnt) * 100);
+          fillEl.style.width = `${pct}%`;
+          textEl.innerText = `Progress: ${pct}% (${done}/${cnt})`;
+        }
+      });
+      const hsgqgFillEl = document.getElementById('hsgqg-progress-fill');
+      const hsgqgTextEl = document.getElementById('hsgqg-progress-text');
+      if (hsgqgFillEl && hsgqgTextEl && hsgqgTotal > 0) {
+        const hsgqgPct = Math.round((hsgqgLearned / hsgqgTotal) * 100);
+        hsgqgFillEl.style.width = `${hsgqgPct}%`;
+        hsgqgTextEl.innerText = `Progress: ${hsgqgPct}% (${hsgqgLearned}/${hsgqgTotal})`;
+      }
       
       // If we don't have any words yet (shouldn't happen for ourLife)
       if (totalWords === 0 && typeof vocabularyData !== 'undefined' && vocabularyData.ourLife) {
@@ -883,9 +941,53 @@
     }
 
     // --- Navigation ---
+    function renderHsgqgCards() {
+      const grid = document.getElementById('hsgqg-tests-grid');
+      if (!grid || grid.dataset.rendered === '1') return;
+      grid.innerHTML = '';
+      for (let i = 1; i <= 14; i++) {
+        const num = String(i).padStart(2, '0');
+        const tid = `hsgqgTest${num}`;
+        const list = (typeof vocabularyData !== 'undefined' && vocabularyData[tid]) ? vocabularyData[tid] : [];
+        const card = document.createElement('div');
+        card.className = 'terminology-card';
+        card.id = `card-${tid}`;
+        card.onclick = () => selectTopic(tid);
+        card.innerHTML = `
+          <span class="topic-icon">📝</span>
+          <h3 class="topic-title">PRACTICE TEST ${num}</h3>
+          <p class="topic-meta">${list.length} Câu trắc nghiệm Từ vựng – Ngữ pháp HSGQG (A, B, C, D).</p>
+          <div class="topic-progress-container">
+            <div id="${tid}-progress-fill" class="topic-progress-fill"></div>
+          </div>
+          <span id="${tid}-progress-text" class="stage-card-score" style="margin-top: 10px; font-size: 0.8rem; color: var(--muted);">Progress: 0%</span>
+        `;
+        grid.appendChild(card);
+      }
+      grid.dataset.rendered = '1';
+    }
+
+    function openHsgqgHub() {
+      playSound('click');
+      renderHsgqgCards();
+      document.getElementById('dashboard-screen').style.display = 'none';
+      if (document.getElementById('terminology-screen')) {
+        document.getElementById('terminology-screen').style.display = 'none';
+      }
+      document.getElementById('mode-screen').style.display = 'none';
+      document.getElementById('results-screen').style.display = 'none';
+      document.getElementById('boss-screen').style.display = 'none';
+      const hsgqgScreen = document.getElementById('hsgqg-screen');
+      if (hsgqgScreen) hsgqgScreen.style.display = 'block';
+      updateDashboardStats();
+    }
+
     function openTerminologyHub() {
       playSound('click');
       document.getElementById('dashboard-screen').style.display = 'none';
+      if (document.getElementById('hsgqg-screen')) {
+        document.getElementById('hsgqg-screen').style.display = 'none';
+      }
       document.getElementById('mode-screen').style.display = 'none';
       document.getElementById('results-screen').style.display = 'none';
       document.getElementById('boss-screen').style.display = 'none';
@@ -901,6 +1003,11 @@
         document.getElementById('mode-screen').style.display = 'none';
         const termScreen = document.getElementById('terminology-screen');
         if (termScreen) termScreen.style.display = 'block';
+        updateDashboardStats();
+      } else if (currentTopic && currentTopic.startsWith('hsgqgTest')) {
+        document.getElementById('mode-screen').style.display = 'none';
+        const hsgqgScreen = document.getElementById('hsgqg-screen');
+        if (hsgqgScreen) hsgqgScreen.style.display = 'block';
         updateDashboardStats();
       } else {
         goToDashboard();
@@ -925,16 +1032,29 @@
         ourEnvironment: 'OUR ENVIRONMENT',
         ourFuture: 'OUR FUTURE'
       };
-      const topicNameText = topicTitles[topic] || topic.toUpperCase();
+      const isHsgqg = topic.startsWith('hsgqgTest');
+      const topicNameText = isHsgqg
+        ? `HSGQG – PRACTICE TEST ${topic.replace('hsgqgTest', '')}`
+        : (topicTitles[topic] || topic.toUpperCase());
       document.getElementById('mode-topic-badge').innerText = topicNameText;
       
       const badge = document.getElementById('mode-topic-badge');
-      badge.className = `current-topic-badge badge-${topic}`;
+      badge.className = `current-topic-badge badge-${isHsgqg ? 'terminology' : topic}`;
+
+      // HSGQG Practice Tests are MCQ-only: hide Flashcards & Meaning Quiz modes
+      const fcCard = document.getElementById('mode-card-flashcard');
+      const qzCard = document.getElementById('mode-card-quiz');
+      if (fcCard) fcCard.style.display = isHsgqg ? 'none' : '';
+      if (qzCard) qzCard.style.display = isHsgqg ? 'none' : '';
+
       refreshBossBadges();
 
       document.getElementById('dashboard-screen').style.display = 'none';
       if (document.getElementById('terminology-screen')) {
         document.getElementById('terminology-screen').style.display = 'none';
+      }
+      if (document.getElementById('hsgqg-screen')) {
+        document.getElementById('hsgqg-screen').style.display = 'none';
       }
       document.getElementById('mode-screen').style.display = 'block';
     }
@@ -943,6 +1063,9 @@
       playSound('click');
       if (document.getElementById('terminology-screen')) {
         document.getElementById('terminology-screen').style.display = 'none';
+      }
+      if (document.getElementById('hsgqg-screen')) {
+        document.getElementById('hsgqg-screen').style.display = 'none';
       }
       document.getElementById('mode-screen').style.display = 'none';
       document.getElementById('results-screen').style.display = 'none';
@@ -1702,7 +1825,12 @@
         options = [qWord.meaning, ...selectedDistractors].sort(() => 0.5 - Math.random());
       }
 
-      document.getElementById('sentence-question-text').innerText = questionText;
+      const questionEl = document.getElementById('sentence-question-text');
+      if (qWord.blankSentenceHtml) {
+        questionEl.innerHTML = `Question ${currentQuestionIndex + 1}: ${qWord.blankSentenceHtml}`;
+      } else {
+        questionEl.innerText = questionText;
+      }
 
       const optionsGrid = document.getElementById('sentence-options');
       optionsGrid.innerHTML = '';
@@ -1732,6 +1860,9 @@
         selectedBtn.classList.add('correct');
         playSound('correct');
         progress.xp += 15; // 15 XP reward for sentence completion
+        if (currentTopic && currentTopic.startsWith('hsgqgTest')) {
+          progress.learned[`${currentTopic}_${qWord.id || qWord.word}`] = true;
+        }
         saveProgress();
       } else {
         selectedBtn.classList.add('wrong');
@@ -1748,17 +1879,20 @@
 
       // Display Explanation
       const expContent = document.getElementById('sentence-explanation-content');
-      let explanationHtml = `<strong>Correct answer:</strong> ${correctOption}<br>`;
+      let explanationHtml = `<strong>Correct answer:</strong> ${escapeHtmlText(correctOption)}<br>`;
       if (qWord.word && correctOption.trim().toLowerCase() !== qWord.word.trim().toLowerCase()) {
-        explanationHtml += `<strong>Word:</strong> ${qWord.word}<br>`;
+        explanationHtml += `<strong>Word:</strong> ${escapeHtmlText(qWord.word)}<br>`;
       }
       if (qWord.meaning) {
-        explanationHtml += `<strong>Meaning:</strong> ${qWord.meaning}<br>`;
+        explanationHtml += `<strong>Meaning:</strong> ${escapeHtmlText(qWord.meaning)}<br>`;
       }
       if (qWord.explanation) {
         explanationHtml += `<strong>Explanation:</strong> ${qWord.explanation}`;
-      } else {
-        explanationHtml += `<strong>Translation:</strong> ${qWord.exampleTranslation}`;
+      } else if (qWord.exampleTranslation) {
+        explanationHtml += `<strong>Translation:</strong> ${escapeHtmlText(qWord.exampleTranslation)}`;
+      }
+      if (qWord.source) {
+        explanationHtml += `<br><strong>Source:</strong> ${escapeHtmlText(qWord.source)}`;
       }
       
       expContent.innerHTML = explanationHtml;
@@ -1881,6 +2015,6 @@
   </script>
 
   <!-- Boss Battle mode (Đánh Boss Từ Khó) -->
-  <script src="js/boss_battle.js?v=1.0.3"></script>
+  <script src="js/boss_battle.js?v=1.0.4"></script>
 </body>
 </html>

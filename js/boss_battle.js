@@ -385,7 +385,7 @@ function buildBossQuestion(entry) {
 
   let stage = Math.max(0, Math.min(entry.stage || 0, BOSS_SEAL_HITS - 1));
   let type = ['meaning', 'reverse', 'spell'][stage] || 'meaning';
-  if (type === 'meaning' && sentenceAnswer) type = 'sentence';
+  if ((type === 'meaning' || (type === 'reverse' && !w.meaning)) && sentenceAnswer) type = 'sentence';
   if (type === 'spell' && !sentenceAnswer && !typeable) {
     type = 'reverse';
     stage = 1;
@@ -450,7 +450,11 @@ function loadBossQuestion() {
     listenBtn.style.display = 'inline-flex';
   } else if (q.type === 'sentence') {
     main.classList.add('is-sentence');
-    main.textContent = q.word.blankSentence;
+    if (q.word.blankSentenceHtml) {
+      main.innerHTML = q.word.blankSentenceHtml;
+    } else {
+      main.textContent = q.word.blankSentence;
+    }
     hint.textContent = 'Choose the best option to complete the sentence:';
   } else if (q.type === 'reverse') {
     main.classList.add('is-meaning');
@@ -458,8 +462,12 @@ function loadBossQuestion() {
     hint.textContent = 'Choose the English word or phrase with this meaning:';
   } else if (q.useSentence) {
     main.classList.add('is-sentence');
-    main.textContent = q.word.blankSentence;
-    sub.textContent = `Meaning: ${q.word.meaning}`;
+    if (q.word.blankSentenceHtml) {
+      main.innerHTML = q.word.blankSentenceHtml;
+    } else {
+      main.textContent = q.word.blankSentence;
+    }
+    if (q.word.meaning) sub.textContent = `Meaning: ${q.word.meaning}`;
     hint.textContent = 'Type the missing words to land the finishing blow:';
   } else {
     main.classList.add('is-meaning');
@@ -679,7 +687,10 @@ function renderBossFeedback(isCorrect, crit, log, gainedXp) {
 
   const correctText = bossBattle.q.type === 'spell' ? bossBattle.q.display : bossBattle.q.answer;
   let html = `<strong>Answer:</strong> ${bossEscape(correctText)}<br>`;
-  html += `<strong>${bossEscape(w.word)}</strong> ${bossEscape(w.ipa || '')} – ${bossEscape(w.meaning)}<br>`;
+  if (w.meaning) {
+    html += `<strong>${bossEscape(w.word)}</strong> ${bossEscape(w.ipa || '')} – ${bossEscape(w.meaning)}<br>`;
+  }
+  if (w.source) html += `<span style="opacity: 0.85;">${bossEscape(w.source)}</span><br>`;
   if (w.example) html += `<em>${bossEscape(w.example)}</em><br>`;
   if (w.exampleTranslation) html += `${bossEscape(w.exampleTranslation)}<br>`;
   html += `<span style="color: var(--boss-gold);">${notes[log.status]}</span>`;

@@ -967,6 +967,16 @@
       grid.dataset.rendered = '1';
     }
 
+    function setUrlRoute(hashValue) {
+      try {
+        const clean = hashValue ? `#${hashValue}` : '';
+        const target = window.location.pathname + window.location.search + clean;
+        if (window.location.hash !== clean) {
+          history.replaceState(null, '', target);
+        }
+      } catch (e) {}
+    }
+
     function openHsgqgHub() {
       playSound('click');
       renderHsgqgCards();
@@ -979,6 +989,7 @@
       document.getElementById('boss-screen').style.display = 'none';
       const hsgqgScreen = document.getElementById('hsgqg-screen');
       if (hsgqgScreen) hsgqgScreen.style.display = 'block';
+      setUrlRoute('hsgqg');
       updateDashboardStats();
     }
 
@@ -993,6 +1004,7 @@
       document.getElementById('boss-screen').style.display = 'none';
       const termScreen = document.getElementById('terminology-screen');
       if (termScreen) termScreen.style.display = 'block';
+      setUrlRoute('terminology');
       updateDashboardStats();
     }
 
@@ -1003,11 +1015,14 @@
         document.getElementById('mode-screen').style.display = 'none';
         const termScreen = document.getElementById('terminology-screen');
         if (termScreen) termScreen.style.display = 'block';
+        setUrlRoute('terminology');
         updateDashboardStats();
       } else if (currentTopic && currentTopic.startsWith('hsgqgTest')) {
         document.getElementById('mode-screen').style.display = 'none';
+        renderHsgqgCards();
         const hsgqgScreen = document.getElementById('hsgqg-screen');
         if (hsgqgScreen) hsgqgScreen.style.display = 'block';
+        setUrlRoute('hsgqg');
         updateDashboardStats();
       } else {
         goToDashboard();
@@ -1057,6 +1072,7 @@
         document.getElementById('hsgqg-screen').style.display = 'none';
       }
       document.getElementById('mode-screen').style.display = 'block';
+      setUrlRoute(topic);
     }
 
     function goToDashboard() {
@@ -1071,6 +1087,7 @@
       document.getElementById('results-screen').style.display = 'none';
       document.getElementById('boss-screen').style.display = 'none';
       document.getElementById('dashboard-screen').style.display = 'block';
+      setUrlRoute('');
       updateDashboardStats();
     }
 
@@ -1085,6 +1102,7 @@
       document.getElementById('results-screen').style.display = 'none';
       document.getElementById('boss-screen').style.display = 'none';
       document.getElementById('mode-screen').style.display = 'block';
+      if (currentTopic) setUrlRoute(currentTopic);
       refreshBossBadges();
     }
 
@@ -1128,14 +1146,18 @@
         cardFilter = 'all';
         setupFlashcardMode();
         document.getElementById('flashcard-screen').style.display = 'block';
+        setUrlRoute(`${currentTopic}/flashcard`);
       } else if (mode === 'multipleChoice') {
         setupQuizMode();
         document.getElementById('quiz-screen').style.display = 'block';
+        setUrlRoute(`${currentTopic}/multipleChoice`);
       } else if (mode === 'sentenceCompletion') {
         setupSentenceCompletionMode();
         document.getElementById('sentence-completion-screen').style.display = 'block';
+        setUrlRoute(`${currentTopic}/sentenceCompletion`);
       } else if (mode === 'bossBattle') {
         openBossLobby();
+        setUrlRoute(`${currentTopic}/bossBattle`);
       }
     }
 
@@ -2012,6 +2034,40 @@
       });
 
       requestAnimationFrame(updateConfetti);
+    }
+
+    // --- Direct URL Hash / Query Routing ---
+    function applyRouteFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const rawHash = (window.location.hash || '').replace(/^#\/?/, '').trim();
+      const route = rawHash || (params.get('topic') || '').trim();
+      const queryMode = (params.get('mode') || '').trim();
+      if (!route) return;
+
+      const [target, hashMode] = route.split('/');
+      const mode = hashMode || queryMode;
+
+      if (target.toLowerCase() === 'hsgqg') {
+        openHsgqgHub();
+        return;
+      }
+      if (target.toLowerCase() === 'terminology') {
+        openTerminologyHub();
+        return;
+      }
+      if (typeof vocabularyData !== 'undefined' && vocabularyData[target]) {
+        selectTopic(target);
+        if (mode && ['flashcard', 'multipleChoice', 'sentenceCompletion', 'bossBattle'].includes(mode)) {
+          startMode(mode);
+        }
+      }
+    }
+
+    window.addEventListener('hashchange', applyRouteFromUrl);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => setTimeout(applyRouteFromUrl, 0));
+    } else {
+      setTimeout(applyRouteFromUrl, 0);
     }
   </script>
 

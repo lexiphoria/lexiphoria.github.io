@@ -622,7 +622,7 @@
   <script src="js/vocabulary_extras.js?v=1.0.4"></script>
   <script src="js/exam_idioms_data.js?v=6.0.0"></script>
   <script src="js/exam_idioms_vocab.js?v=1.0.0"></script>
-  <script src="js/hsgqg_lexico_data.js?v=1.0.0"></script>
+  <script src="js/hsgqg_lexico_data.js?v=2.0.0"></script>
 
   <!-- Main Game logic script -->
   <script>
@@ -1887,12 +1887,13 @@
         explanationHtml += `<strong>Meaning:</strong> ${escapeHtmlText(qWord.meaning)}<br>`;
       }
       if (qWord.explanation) {
-        explanationHtml += `<strong>Explanation:</strong> ${qWord.explanation}`;
-      } else if (qWord.exampleTranslation) {
-        explanationHtml += `<strong>Translation:</strong> ${escapeHtmlText(qWord.exampleTranslation)}`;
+        explanationHtml += `<strong>Explanation:</strong> ${escapeHtmlText(qWord.explanation)}<br>`;
+      }
+      if (qWord.exampleTranslation) {
+        explanationHtml += `<strong>Translation:</strong> ${escapeHtmlText(qWord.exampleTranslation)}<br>`;
       }
       if (qWord.source) {
-        explanationHtml += `<br><strong>Source:</strong> ${escapeHtmlText(qWord.source)}`;
+        explanationHtml += `<strong>Source:</strong> ${escapeHtmlText(qWord.source)}`;
       }
       
       expContent.innerHTML = explanationHtml;

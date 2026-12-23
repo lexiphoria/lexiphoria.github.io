@@ -1,0 +1,127 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadBrowserScripts } from './harness.mjs';
+
+const { IT } = loadBrowserScripts(['js/core.js', 'js/study.js']);
+const S = IT && IT.study;
+// Values from the vm realm have other prototypes: compare them as plain JSON.
+const plain = (v) => JSON.parse(JSON.stringify(v));
+
+const turn = (mode, extra = {}) => ({
+  tourist: 'Hi', touristSource: 'ai', student: 'Hello', mode, asr: [], attempts: [], seconds: 3,
+  lookups: [], translated: false, goalsHit: [], ...extra,
+});
+
+test('constants', () => {
+  assert.equal(S.VERSION, 'IT-2027.01');
+  assert.equal(S.MAX_TURNS, 8);
+});
+
+test('normalizeCode', () => {
+  assert.equal(S.normalizeCode(' 10a1-07 '), '10A1-07');
+  assert.equal(S.normalizeCode('10A1 07'), '10A1-07');
+  assert.equal(S.normalizeCode('10a1_07'), '10A1-07');
+  assert.equal(S.normalizeCode('Nguyễn A'), null);
+  assert.equal(S.normalizeCode(''), null);
+  assert.equal(S.normalizeCode(null), null);
+  assert.equal(S.normalizeCode('-10A1'), null);
+  assert.equal(S.normalizeCode('A'), null);
+});
+
+test('normalizeNick trims, collapses spaces, keeps emoji, cuts to 20 code points', () => {
+  assert.equal(S.normalizeNick('  Mèo   con 🐱 '), 'Mèo con 🐱');
+  assert.equal(S.normalizeNick('🐱'.repeat(25)), '🐱'.repeat(20));
+  assert.equal(S.normalizeNick(undefined), '');
+});
+
+test('parseSession', () => {
+  assert.deepEqual(plain(S.parseSession('?buoi=3', null)), { buoi: 3, teacher: false });
+  for (const bad of ['?buoi=0', '?buoi=9', '?buoi=abc', '?buoi=', '?buoi=2.5']) assert.equal(S.parseSession(bad, null).buoi, null, bad);
+  assert.equal(S.parseSession('', '4').buoi, 4);          // reload in the same tab
+  assert.equal(S.parseSession('', 'zzz').buoi, null);
+  assert.equal(S.parseSession('?buoi=2', '4').buoi, 2);    // URL wins over the saved value
+  assert.equal(S.parseSession('?gv', null).teacher, true);
+  assert.equal(S.parseSession('?buoi=1&gv=1', null).teacher, true);
+});
+
+test('questStates: strict order without link, cap with link', () => {
+  const ids = ['q_u6', 'q_u7', 'q_u8', 'q_u9', 'q_u10'];
+  assert.deepEqual(plain(S.questStates(ids, [], null)), ['open', 'locked', 'locked', 'locked', 'locked']);
+  assert.deepEqual(plain(S.questStates(ids, ['q_u6'], null)), ['done', 'open', 'locked', 'locked', 'locked']);
+  assert.deepEqual(plain(S.questStates(ids, ['q_u6'], 3)), ['done', 'open', 'open', 'locked', 'locked']);
+  assert.deepEqual(plain(S.questStates(ids, ids.slice(0, 4), 2)), ['done', 'done', 'done', 'done', 'locked']);
+  assert.deepEqual(plain(S.questStates(ids, ids, null)), ['done', 'done', 'done', 'done', 'done']);
+  assert.equal(S.currentQuestIndex(S.questStates(ids, [], 3), 3), 2);
+  assert.equal(S.currentQuestIndex(S.questStates(ids, ['q_u6'], null), null), 1);
+  assert.equal(S.currentQuestIndex(S.questStates(ids, ids, null), null), -1);
+});
+
+test('goalHits uses alternates', () => {
+  const goals = [{ keywords: ['housework|chores'] }, { keywords: ['school'] }];
+  assert.deepEqual(plain(S.goalHits('Boys do chores too', goals, IT.core.scoreKeywords)), [0]);
+  assert.deepEqual(plain(S.goalHits('', goals, IT.core.scoreKeywords)), []);
+});
+
+test('nextFallback walks unmet goals and never repeats', () => {
+  const fb = ['A?', 'B?', 'C?', 'D?', 'Bye!'];
+  assert.equal(S.nextFallback(fb, [], ''), 'A?');
+  assert.equal(S.nextFallback(fb, [0], ''), 'B?');
+  assert.equal(S.nextFallback(fb, [0], 'B?'), 'C?');
+  assert.equal(S.nextFallback(fb, [0, 1, 2], 'D?'), 'Bye!');
+  assert.equal(S.nextFallback(fb, [0, 1, 2, 3], ''), 'Bye!');
+});
+
+test('newLog, addTurn and finishLog', () => {
+  const log = S.newLog({ code: '10A1-07', questId: 'q_u6', unit: 6, startedAt: 1000, ua: 'x', canListen: true });
+  assert.equal(log.version, 'IT-2027.01');
+  assert.equal(log.finished, false);
+  assert.equal(log.endedAt, null);
+  assert.ok(log.id && typeof log.id === 'string');
+  assert.equal(log.nick, undefined);
+  S.addTurn(log, turn('voice', { goalsHit: [0, 2] }));
+  S.addTurn(log, turn('typed', { goalsHit: [2, 3] }));
+  assert.equal(log.turns.length, 2);
+  assert.deepEqual(plain(log.goalsDone), [0, 2, 3]);
+  S.finishLog(log, 5000);
+  assert.equal(log.endedAt, 5000);
+  assert.equal(log.finished, true);
+});
+
+test('summarize maps A5 main mode', () => {
+  const make = (modes) => {
+    const log = S.newLog({ code: 'X1', questId: 'q_u6', unit: 6, startedAt: 0, ua: '', canListen: true });
+    modes.forEach((m) => S.addTurn(log, turn(m)));
+    return S.summarize(log);
+  };
+  const a = make(['voice', 'voice', 'voice', 'voice', 'voice', 'suggestion-voice', 'typed', 'typed']);
+  assert.equal(a.turns, 8);
+  assert.equal(a.voice, 6);
+  assert.equal(a.typed, 2);
+  assert.equal(a.mainMode, 'voice');
+  assert.equal(make(['voice', 'voice', 'voice', 'voice', 'typed', 'typed', 'suggestion', 'typed']).mainMode, 'mixed');
+  assert.equal(make(['voice', 'typed', 'typed', 'typed', 'typed', 'typed', 'typed', 'suggestion']).mainMode, 'text');
+  const log = S.newLog({ code: 'X1', questId: 'q_u6', unit: 6, startedAt: 0, ua: '', canListen: true });
+  S.addTurn(log, turn('voice', { attempts: ['a', 'b'], touristSource: 'fallback' }));
+  S.addTurn(log, turn('suggestion', { touristSource: 'blocked' }));
+  const s = S.summarize(log);
+  assert.equal(s.retries, 2);
+  assert.equal(s.fallbacks, 1);
+  assert.equal(s.blocked, 1);
+  assert.equal(s.suggestion, 1);
+  assert.equal(S.summarize(S.newLog({ code: 'X1', questId: 'q_u6', unit: 6, startedAt: 0, ua: '', canListen: false })).mainMode, 'text');
+});
+
+test('logToHtml escapes and embeds JSON', () => {
+  const log = S.newLog({ code: '10A1-07', questId: 'q_u6', unit: 6, startedAt: Date.parse('2027-02-17T08:00:00+07:00'), ua: 'x', canListen: true });
+  S.addTurn(log, { tourist: 'Hi', touristSource: 'opener', student: '<b>x</b></script>', mode: 'typed', asr: [], attempts: [], seconds: 3, lookups: [], translated: false, goalsHit: [] });
+  const html = S.logToHtml([log]);
+  assert.ok(!html.includes('<b>x</b>'));
+  assert.ok(!html.includes('</script>"'));
+  assert.ok(html.includes('IT-2027.01'));
+  assert.ok(html.startsWith('<!DOCTYPE html>'));
+  const m = html.match(/<script type="application\/json" id="it-logs">([\s\S]*?)<\/script>/);
+  assert.ok(m, 'embedded JSON block');
+  const back = JSON.parse(m[1]);
+  assert.equal(back[0].turns[0].student, '<b>x</b></script>');
+  assert.equal(S.logFileName(log), '10A1-07_U6_2027-02-17.html');
+});

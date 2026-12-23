@@ -51,7 +51,8 @@ export function loadBrowserScripts(files, opts = {}) {
     },
     addEventListener() {}, removeEventListener() {},
     setTimeout, clearTimeout, setInterval, clearInterval,
-    URL: { createObjectURL: () => 'blob:test', revokeObjectURL() {} },
+    URL: class extends URL { static createObjectURL() { return 'blob:test'; } static revokeObjectURL() {} },
+    URLSearchParams,
     Blob: globalThis.Blob,
     console,
   };

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Immersion Town – Local Host</title>
-    <meta name="description" content="Trò chơi nhập vai góc nghiêng 3/4 phong cách tranh Đông Hồ: bạn là Local Host dạo phố cổ Hội An, khám phá từ vựng và giúp du khách bằng tiếng Anh.">
+    <meta name="description" content="A 3/4 top-down role-play game in Dong Ho folk-painting style: you are a Local Host in Hoi An ancient town and talk with visitors in English (Global Success Grade 10, Units 6–10).">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800&family=Playfair+Display:wght@800;900&display=swap" rel="stylesheet">
@@ -13,7 +13,7 @@
 </head>
 
 <body>
-    <!-- Chữ mặc định là tiếng Anh; js/game.js đổi sang tiếng Việt theo khoá data-i18n* khi bấm nút EN/VI -->
+    <!-- Mọi chỉ dẫn bằng tiếng Anh (bản luận văn IT-2027.01) -->
     <header class="topbar">
         <a class="home-link" href="../index.html" title="Return to Home" aria-label="Return to Home">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -27,7 +27,6 @@
             <span class="hud-item dongho-panel" title="Cultural Host XP">⭐ <b id="hud-xp">0</b><small> XP</small></span>
             <span class="hud-item dongho-panel" title="Grammar Booklets found" data-i18n-title="bookletsTip">📘 <b id="hud-booklets">0/5</b></span>
             <span class="hud-item dongho-panel" title="Heritage Night gate lanterns: each completed mission lights one" data-i18n-title="lanternsTip">🏮 <b id="hud-lanterns">0/5</b></span>
-            <button id="btn-lang" class="hud-btn lang-btn dongho-panel" type="button" title="Switch instruction language (EN/VI)" data-i18n-title="langTip">EN</button>
             <button id="btn-sound" class="hud-btn dongho-panel" type="button" aria-pressed="true" title="Turn voice-over on or off" data-i18n-title="soundTip">🔊</button>
         </div>
     </header>

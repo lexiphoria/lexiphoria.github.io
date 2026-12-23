@@ -136,7 +136,8 @@
   const S = IT.study;
 
   // Ngôn ngữ chỉ dẫn: 'en' (mặc định, nhập vai tiếng Anh) hoặc 'vi' (hỗ trợ học sinh mới bắt đầu)
-  const viUI = () => d().lang === 'vi';
+  // Bản luận văn: mọi chỉ dẫn bằng tiếng Anh (L(vi, en) luôn lấy bản tiếng Anh). Lời nhân vật người Việt vẫn bằng tiếng Việt
+  const viUI = () => false;
   const L = (vi, en) => (viUI() ? vi : en);
   // Trường dữ liệu theo ngôn ngữ chỉ dẫn: obj.key (tiếng Việt) hoặc obj.key_en (tiếng Anh)
   const tx = (obj, key) => (!viUI() && obj[`${key}_en`] != null ? obj[`${key}_en`] : obj[key]);
@@ -246,9 +247,6 @@
     const sound = $('#btn-sound');
     sound.textContent = d().soundOn ? '🔊' : '🔇';
     sound.setAttribute('aria-pressed', String(d().soundOn));
-    const lang = $('#btn-lang');
-    lang.textContent = viUI() ? 'VI' : 'EN';
-    lang.setAttribute('aria-label', L('Ngôn ngữ chỉ dẫn: Tiếng Việt. Bấm để chuyển sang tiếng Anh', 'Instruction language: English. Tap to switch to Vietnamese'));
     const labels = $('#btn-labels');
     labels.setAttribute('aria-pressed', String(d().labels));
     const open = DATA ? DATA.bosses.filter((b) => questsDone() >= b.unlock_quests).length : 0;
@@ -496,7 +494,7 @@
     const todo = vocab.filter((id) => store.wordState(id) !== 'known').sort((a, b) => store.priority(b) - store.priority(a));
     const known = vocab.filter((id) => store.wordState(id) === 'known');
     dialog(portraitOf(q.npc), tx(npc, 'name'), tx(npc, 'role'),
-      el('h3', { class: 'dlg-title' }, `${q.icon} ${questTitle(q)}`, el('small', {}, ` · ${L(q.title_en, q.title)}`)),
+      el('h3', { class: 'dlg-title' }, `${q.icon} ${questTitle(q)}`),
       el('p', { class: 'dialogue-text' }, tx(q, 'mission')),
       el('ul', { class: 'objectives' }, tx(q, 'objectives').map((o) => el('li', {}, o))),
       todo.length
@@ -2088,6 +2086,49 @@
     onZone(engine.zone);
   }
 
+  /* ---------- Trang giáo viên (?gv): nhật ký trên máy này; chỉ có mã, không có biệt danh ---------- */
+
+  function openTeacherPage() {
+    const logs = store.allLogs();
+    const codes = store.profiles();
+    const pad = (x) => String(x).padStart(2, '0');
+    const when = (ms) => {
+      const t = new Date(ms);
+      return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+    };
+    const today = when(Date.now()).slice(0, 10);
+    const rows = logs.map((l) => el('tr', {},
+      el('td', {}, l.code),
+      el('td', {}, `Unit ${l.unit}`),
+      el('td', {}, when(l.startedAt)),
+      el('td', {}, String(l.turns.length)),
+      el('td', {}, l.finished ? 'Yes' : 'No'),
+      el('td', {}, el('button', { class: 'link-btn', type: 'button', 'aria-label': `Download the log of ${l.code}, Unit ${l.unit}`, onclick: () => downloadHtml(S.logFileName(l), S.logToHtml([l])) }, '⬇️'))));
+    $('#title-screen').replaceChildren(
+      el('div', { class: 'title-card teacher-card dongho-panel' },
+        el('h1', { class: 'title-logo dongho-ink-text' }, 'Teacher page'),
+        el('p', { class: 'title-sub' }, 'Conversation logs saved in this browser on this computer. They hold class-list codes only: no names, no nicknames, no audio.'),
+        el('p', { class: 'muted' }, codes.length ? `Codes on this computer: ${codes.join(', ')}` : 'Nobody has played on this computer yet.'),
+        logs.length
+          ? el('div', { class: 'teacher-table-wrap' }, el('table', { class: 'teacher-table' },
+            el('thead', {}, el('tr', {}, ['Code', 'Unit', 'Started', 'Turns', 'Finished', 'File'].map((h) => el('th', {}, h)))),
+            el('tbody', {}, rows)))
+          : el('p', { class: 'notice' }, 'No conversation logs on this computer.'),
+        el('div', { class: 'action-bar' },
+          el('button', { class: 'btn-action btn-primary', type: 'button', disabled: !logs.length, onclick: () => downloadHtml(`logs_${today}.html`, S.logToHtml(logs)) }, `⬇️ Download all (${logs.length})`),
+          el('button', {
+            class: 'btn-action', type: 'button', disabled: !logs.length,
+            onclick: () => {
+              if (!window.confirm(`Delete all ${logs.length} conversation logs on this computer? Download them first: this cannot be undone.`)) return;
+              store.clearAllLogs();
+              openTeacherPage();
+            },
+          }, '🗑️ Delete logs on this computer')),
+        el('a', { class: 'link-btn', href: 'index.html' }, 'Open the game ➔')));
+    $('#title-screen').hidden = false;
+    syncPause();
+  }
+
   /* ---------- Người địa phương, Đại sứ di sản và quầy Trà Đá ---------- */
 
   // Người địa phương nói tiếng Việt và gợi ý một câu tiếng Anh để giới thiệu với du khách
@@ -2132,30 +2173,30 @@
     const first = !d().met.ambassador;
     d().met.ambassador = true;
     save();
-    const next = DATA.quests.find((q) => !isDone(q.id));
+    const next = currentQuest();
     let text;
     if (d().ceremony) {
-      text = L(`“Chúc mừng ${playerName()}, ${DATA.final_title} của Hội An! Giấy chứng nhận của bạn ở trong Hồ sơ.”`, `“Congratulations, ${playerName()}, Hoi An's ${DATA.final_title}! Your certificate is in your Profile.”`);
+      text = `“Congratulations, ${playerName()}, Hoi An's ${DATA.final_title}! Your certificate is in your Profile.”`;
     } else if (first) {
-      text = L(`“Chào ${playerName()}! Mình là lớp trưởng, phụ trách Đêm hội di sản tối nay. Hôm nay bạn làm Local Host: giúp 4 du khách bằng tiếng Anh. Mỗi nhiệm vụ xong sẽ thắp một chiếc đèn trên cổng Đêm hội. Đủ 4 đèn thì tối nay lên Quảng trường Hội An Quán dự lễ trao danh hiệu ${DATA.final_title} nhé!”`,
-        `“Hi ${playerName()}! I'm the class monitor and I'm running tonight's Heritage Night. Today you are a Local Host: help 4 visitors in English. Each mission you complete lights one lantern on the Heritage Night gate. When all 4 are lit, come to Assembly Hall Square tonight for the ${DATA.final_title} award ceremony!”`);
+      text = `“Hi ${playerName()}! I'm the class monitor and I'm running the Heritage Night. You are a Local Host: talk in English with ${n} visitors, one for each unit from Unit 6 to Unit 10. Each mission you finish lights one lantern on the Heritage Night gate. When all ${n} are lit, come to Assembly Hall Square for the ${DATA.final_title} award ceremony!”`;
     } else {
-      text = L(`“Bạn đã thắp ${done}/${n} đèn. Còn ${n - done} nhiệm vụ nữa là tới lễ trao danh hiệu tối nay!”`, `“You have lit ${done}/${n} lanterns. ${n - done} more mission(s) until tonight's award ceremony!”`);
+      text = `“You have lit ${done}/${n} lanterns. ${n - done} more mission${n - done === 1 ? '' : 's'} until the award ceremony!”`;
     }
-    dialog(portraitOf('ambassador'), tx(ch, 'name'), first ? L('✉️ Thư mời Đêm hội di sản', '✉️ Heritage Night invitation') : tx(ch, 'role'),
-      el('p', { class: 'dialogue-text' + (viUI() ? ' vi' : ''), lang: L('vi', 'en') }, text),
+    dialog(portraitOf('ambassador'), tx(ch, 'name'), first ? '✉️ Heritage Night invitation' : tx(ch, 'role'),
+      el('p', { class: 'dialogue-text', lang: 'en' }, text),
       journeyRow(),
       d().ceremony ? null : el('ul', { class: 'objectives' }, DATA.quests.map((q) => {
-        const ok = isDone(q.id);
-        return el('li', {}, `${ok ? '✓' : '○'} ${q.icon} ${questTitle(q)} · ${tx(charOf(q.npc), 'name')} (${zoneLabel(q.zone)}) `,
-          ok ? null : el('button', { class: 'link-btn', type: 'button', onclick: () => { closeQuest(); goToQuest(q); } }, L('Đi tới ➔', 'Go ➔')));
+        const state = questState(q);
+        return el('li', {}, `${state === 'done' ? '✓' : '○'} ${q.icon} ${q.title_en} · ${tx(charOf(q.npc), 'name')} (${zoneLabel(q.zone)}) `,
+          state === 'open' ? el('button', { class: 'link-btn', type: 'button', onclick: () => { closeQuest(); goToQuest(q); } }, 'Go ➔')
+            : state === 'locked' ? el('small', { class: 'muted' }, lockText(q)) : null);
       })),
-      d().ceremony ? null : el('p', { class: 'muted' }, L('☕ Hết Trà Đá? Ghé quầy Trà Đá ở Quảng trường Hội An Quán. ⚔️ Cửa Hội An Quán là nơi đấu Boss ôn bài.', '☕ Out of Trà Đá? Visit the iced-tea stall at Assembly Hall Square. ⚔️ The Hoi An Assembly Hall door leads to the Boss arena.')),
+      d().ceremony ? null : el('p', { class: 'muted' }, '☕ Out of Trà Đá? Visit the iced-tea stall at Assembly Hall Square. ⚔️ The Hoi An Assembly Hall door leads to the Boss arena.'),
       el('div', { class: 'action-bar' },
-        el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, L('Đóng', 'Close')),
+        el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, 'Close'),
         d().ceremony
-          ? el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeQuest(); openCertificate(); } }, L('📜 Xem giấy chứng nhận', '📜 View certificate'))
-          : next ? el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeQuest(); goToQuest(next); } }, L(`Đi gặp ${tx(charOf(next.npc), 'name')} ➔`, `Go to ${tx(charOf(next.npc), 'name')} ➔`)) : null));
+          ? el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeQuest(); openCertificate(); } }, '📜 View certificate')
+          : next && !isDone(next.id) ? el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeQuest(); goToQuest(next); } }, `Go to ${tx(charOf(next.npc), 'name')} ➔`) : null));
   }
 
   // Quầy Trà Đá: mỗi nhiệm vụ chính hoàn thành đổi được 1 ly, bằng cách trả lời đúng một từ trong danh sách Unknown.
@@ -2316,7 +2357,6 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     bookletsTip: ['Booklets ngữ pháp đã tìm', 'Grammar Booklets found'],
     lanternsTip: ['Đèn lồng trên cổng Đêm hội: mỗi nhiệm vụ xong thắp một đèn', 'Heritage Night gate lanterns: each completed mission lights one'],
     soundTip: ['Bật/tắt tự đọc lời thoại', 'Turn voice-over on or off'],
-    langTip: ['Đổi ngôn ngữ chỉ dẫn (EN/VI)', 'Switch instruction language (EN/VI)'],
     game: ['Trò chơi', 'Game'],
     world: [
       'Bản đồ phố cổ Hội An nhìn từ trên xuống. Dùng phím mũi tên hoặc chạm mặt đất để đi 4 hướng, chạm vật lấp lánh để tra từ.',
@@ -2354,18 +2394,6 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     apply('i18n-html', (n, t) => { n.innerHTML = t; });
     apply('i18n-title', (n, t) => { n.title = t; });
     apply('i18n-aria', (n, t) => { n.setAttribute('aria-label', t); });
-  }
-
-  // Đổi ngôn ngữ chỉ dẫn; vẽ lại màn tiêu đề, bảng đang mở và phần giới thiệu nhiệm vụ
-  function setLang(code) {
-    d().lang = code === 'vi' ? 'vi' : 'en';
-    save();
-    applyStatic();
-    renderHud();
-    updateChip();
-    if (!$('#title-screen').hidden) showTitle();
-    if (!$('#sheet').hidden && reopenSheet) reopenSheet();
-    if (quest && quest.step < 0 && !quest.chat && !$('#dialog').hidden) renderBrief();
   }
 
   /* ---------- Khởi động ---------- */
@@ -2469,10 +2497,6 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     $('#paper-blur').addEventListener('click', () => {
       if (!$('#word-card').hidden) closeWordCard();
     });
-    $('#btn-lang').addEventListener('click', () => {
-      setLang(viUI() ? 'en' : 'vi');
-      toast(L('🌐 Chỉ dẫn: Tiếng Việt', '🌐 Instructions: English'));
-    });
     $('#btn-sound').addEventListener('click', () => {
       d().soundOn = !d().soundOn;
       if (!d().soundOn) C.stopAudio();
@@ -2545,7 +2569,8 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     } catch (e) { /* bỏ qua */ }
     // Bản đồ phía sau màn tiêu đề; hồ sơ (vị trí, tiến độ) chỉ nạp sau khi em nhập mã và bấm Start
     engine.enter('ev');
-    showTitle();
+    if (SESSION.teacher) openTeacherPage();
+    else showTitle();
     lastPhase = phase();
     updateChip();
     bindControls();

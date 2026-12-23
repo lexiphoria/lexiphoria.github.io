@@ -38,10 +38,11 @@ export const fakeAI = {
   },
 };
 
-let worker = null;
+// Re-import worker.js whenever the file changes, so edits show up without restarting the server.
+const WORKER_FILE = path.join(REPO, 'immersion-town', 'ai-proxy', 'worker.js');
 async function getWorker() {
-  if (!worker) worker = (await import(pathToFileURL(path.join(REPO, 'immersion-town', 'ai-proxy', 'worker.js')).href)).default;
-  return worker;
+  const { mtimeMs } = await stat(WORKER_FILE);
+  return (await import(`${pathToFileURL(WORKER_FILE).href}?v=${mtimeMs}`)).default;
 }
 
 async function mockChat(req, res) {

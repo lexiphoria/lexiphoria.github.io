@@ -1,67 +1,62 @@
-# Máy chủ trung gian cho "Trò chuyện tự do"
+# Immersion Town AI server (thesis version IT-2027.01)
 
-Sau khi học sinh hoàn thành nhiệm vụ với một du khách (Mark, Sarah, Emma, Professor David), game có nút **💬 Trò chuyện với …**.
-Học sinh nói hoặc gõ tiếng Anh tự do; du khách trả lời 1–2 câu mức B1 bằng AI.
-
-Game chạy trên GitHub Pages nên không giữ được khoá API. `worker.js` là một Cloudflare Worker làm trung gian:
+In each of the five missions the student talks with an AI tourist for up to 8 turns. The game runs on GitHub Pages and cannot hold
+an API key, so `worker.js` is a Cloudflare Worker in between:
 
 ```text
-Game (lexiphoria.github.io) ──câu học sinh──► Cloudflare Worker (giữ khoá, ghép vai diễn) ──► NVIDIA hoặc Workers AI
+Game (lexiphoria.github.io) ──student's line──► Cloudflare Worker (role + mission goals) ──► Workers AI model
+                                                                                          └► Llama Guard 3 checks the reply
 ```
 
-* Chỉ nhận yêu cầu từ `https://lexiphoria.github.io`; lời dặn vai diễn nằm trong Worker nên không ai dùng nó làm chatbot hỏi đáp tự do.
-* Mỗi lần gửi tối đa 10 lượt gần nhất, mỗi lượt 400 ký tự, câu trả lời tối đa 90 token; mỗi địa chỉ mạng tối đa 15 lượt/phút.
-* Game không gửi tên Local Host. Khung trò chuyện nhắc học sinh không nói tên thật, số điện thoại, tên trường.
-* Gọi AI không được (mất mạng, hết hạn mức, sai khoá): du khách trả lời bằng câu soạn sẵn, game vẫn chơi bình thường.
-* Khi lỗi, Worker trả `{"error":"model unavailable","detail":"<nhà cung cấp> <mô hình> <mã lỗi>"}` (không chứa khoá): 403 là sai khoá, 410 là mô hình đã ngừng, 429 là hết lượt.
+- **One fixed model:** `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, temperature 0.7, at most 120 tokens. The reply is cut to
+  2 sentences / 45 words. Every reply is checked by `@cf/meta/llama-guard-3-8b` together with the student's last line. If the check
+  says unsafe, or the check itself fails, the Worker returns `{"blocked": true}` and the game uses a prepared line instead.
+- **The role prompts live in the Worker.** The browser sends only the mission id (`q_u6` … `q_u10`), the numbers of the goals the
+  student has reached, a random conversation id and the conversation so far. It never sends the class-list code or the nickname.
+- **Nothing is stored** by the Worker. Cloudflare states that it does not use Workers AI customer content to train models.
+- **Limits:** 300 requests per minute per network address (enough for a whole computer lab behind one address), 12 per minute per
+  conversation, at most 9 student messages per request. Only `https://lexiphoria.github.io` may call it.
+- **Responses:** `200 {reply, model, ms}`, `200 {blocked: true}`, `400` bad request, `403` origin not allowed, `429` over a limit,
+  `502 {error}` when the model fails. In every non-reply case the game shows a prepared line and the conversation continues.
 
-## Cài đặt (làm trên trang Cloudflare, không cần cài phần mềm)
+## Setup (in the Cloudflare dashboard, nothing to install)
 
-### 1. Tạo Worker
-1. Vào https://dash.cloudflare.com → **Compute (Workers) → Workers & Pages** → **Create** → **Create Worker** (mẫu *Hello World*).
-2. Đặt tên `immersion-chat` → **Deploy**.
-3. Bấm **Edit code**, xoá hết mã mẫu, dán toàn bộ nội dung tệp `worker.js` này → **Deploy**.
+1. **Create the Worker.** https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Create Worker** (Hello World
+   template). Name it `immersion-chat` → **Deploy**. Then **Edit code**, delete the sample, paste all of `worker.js` → **Deploy**.
+   If the Worker already exists, just paste the new `worker.js` over the old code and deploy.
+2. **Bind Workers AI.** Worker → **Settings → Bindings → Add binding → Workers AI**, variable name `AI` → **Deploy**.
+3. **Clean up old settings.** Under **Settings → Variables and Secrets**, delete `NVIDIA_API_KEY`, `PROVIDER` and `MODEL` if they
+   are there. Keep any API key only in Cloudflare: never in the game, in repository files or in messages.
+4. **Point the game at the Worker.** The address looks like `https://immersion-chat.<your-subdomain>.workers.dev`. Put it in
+   `data/ai-chat.json` → `"endpoint"`.
+5. **Decide on Workers Paid** (about 5 USD a month) for the months with class sessions. Without it, after 10,000 neurons in a day
+   (the count resets at 07:00 Viet Nam time) Workers AI refuses requests and the tourists only say prepared lines.
 
-### 2. Dán khoá NVIDIA (giai đoạn nghiên cứu, thử nghiệm)
-1. Trong Worker vừa tạo: **Settings → Variables and Secrets → Add**.
-2. *Type*: **Secret**, *Variable name*: `NVIDIA_API_KEY`, *Value*: khoá lấy ở https://build.nvidia.com/settings/api-keys (bắt đầu bằng `nvapi-`) → **Deploy**.
-3. Không dán khoá vào game, tệp trong repo hay tin nhắn. Khoá chỉ nằm trong Cloudflare.
+Optional variables (**Variables and Secrets**, type *Text*):
 
-### 2b. Bật Workers AI làm dự phòng (nên làm)
-Worker → **Settings → Bindings → Add binding → Workers AI**, *Variable name* `AI` → **Deploy**.
-NVIDIA chậm hoặc lỗi quá 14 giây thì Worker tự hỏi Workers AI (miễn phí 10.000 neuron/ngày), học sinh vẫn nhận câu trả lời thật.
-
-Tuỳ chọn (cũng ở *Variables and Secrets*, kiểu *Text*):
-
-| Biến | Mặc định | Ý nghĩa |
+| Variable | Default | Meaning |
 |---|---|---|
-| `MODEL` | danh sách trong `DEFAULT_MODELS`: Nemotron 3 Super, Muse Glimmer, rồi các mô hình mới khác | Mô hình; ghi nhiều tên cách nhau dấu phẩy để thử lần lượt. Mô hình báo 404 / 410, báo lỗi, chờ quá 8 giây hoặc trả lời rỗng thì Worker chuyển sang tên kế tiếp; Worker nhớ mô hình vừa trả lời được để lần sau thử trước. Mô hình suy luận được gửi kèm tham số tắt suy luận (`MODEL_OPTIONS`). Lưu ý: danh sách công khai https://integrate.api.nvidia.com/v1/models còn nhiều mô hình đã ngừng chạy trên gói miễn phí (báo 404 với khoá thật). |
-| `ALLOWED_ORIGINS` | `https://lexiphoria.github.io` | Các trang được gọi Worker, cách nhau dấu phẩy |
+| `ALLOWED_ORIGINS` | `https://lexiphoria.github.io` | Pages allowed to call the Worker, comma-separated |
+| `MODEL` | (unset) | **Only for the trial before the pilot**, to compare another Workers AI model. Delete it before the pilot so the fixed model is used for the whole study. |
 
-### 3. Bật trong game
-Địa chỉ Worker có dạng `https://immersion-chat.<tên-của-bạn>.workers.dev`. Điền vào `data/ai-chat.json`:
+## Cost estimate (Cloudflare prices of 14 December 2026)
 
-```json
-"endpoint": "https://immersion-chat.<tên-của-bạn>.workers.dev"
-```
+- About 50 neurons per turn: about 30 for the reply and about 20 for the Llama Guard check.
+- One class of 40 students × 8 turns ≈ 16,000 neurons, which is more than the free 10,000 neurons a day.
+- Three classes in one day ≈ 48,000 neurons ≈ 0.40 USD at 0.011 USD per 1,000 neurons.
+- The whole study (pilot, five weeks of sessions, replays, trials) ≈ 9,000 turns ≈ 460,000 neurons ≈ 5 USD, plus Workers Paid at
+  5 USD a month in the months it is used: about 20–25 USD over four months.
+- These are estimates. Check the real numbers on the Workers AI page of the Cloudflare dashboard after the pilot.
 
-Để trống `endpoint` thì nút Trò chuyện tự do không hiện. `max_turns` là số câu học sinh nói trong một lần trò chuyện (mặc định 8).
+## Try it on your computer
 
-## Chuyển sang Cloudflare Workers AI (dùng chính thức cho cả lớp)
-Gói dùng thử của NVIDIA chỉ dành cho nghiên cứu, thử nghiệm (khoảng 40 lượt/phút). Khi đưa vào dùng chính thức:
-
-1. Worker → **Settings → Bindings → Add → Workers AI**, đặt tên biến `AI` → **Deploy**.
-2. **Variables and Secrets**: thêm `PROVIDER` = `workers-ai` (có thể xoá `NVIDIA_API_KEY`).
-3. Mô hình mặc định `@cf/meta/llama-4-scout-17b-16e-instruct`; đổi bằng biến `MODEL` nếu cần.
-
-Gói miễn phí: 10.000 neuron/ngày (làm mới lúc 7 giờ sáng giờ Việt Nam). Hết hạn mức trong ngày thì game dùng câu soạn sẵn.
-
-## Thử trên máy
-Chạy game ở `http://localhost:8765`, rồi trong Console của trình duyệt:
+From the repository root run `node immersion-town/tests/dev-server.mjs` and open `http://localhost:8765/immersion-town/`.
+The dev server answers `POST /mock-chat` through this `worker.js` with a fake Workers AI (no network, no key). In the browser
+console:
 
 ```js
-localStorage.setItem('immersionTown.aiEndpoint', 'http://localhost:8778/chat') // máy chủ thử
-localStorage.removeItem('immersionTown.aiEndpoint')                             // bỏ
+localStorage.setItem('immersionTown.aiEndpoint', 'http://localhost:8765/mock-chat') // use the mock
+localStorage.removeItem('immersionTown.aiEndpoint')                                 // back to data/ai-chat.json
 ```
 
-Cách ghi đè này chỉ có tác dụng khi chạy trên `localhost`.
+The override only works on `localhost`. Run the tests with `node --test "immersion-town/tests/*.test.mjs"`.

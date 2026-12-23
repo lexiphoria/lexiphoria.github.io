@@ -116,7 +116,7 @@
   const allMainDone = () => questsDone() >= DATA.quests.length;
   // Điều kiện xuất hiện của NPC trong Tiled: id nhiệm vụ, hoặc 'all' (đã xong cả 4 nhiệm vụ chính)
   const cond = (id) => (id === 'all' ? allMainDone() : isDone(id));
-  const questByNpc = (id) => DATA.quests.find((q) => q.npc === id || q.turns.some((t) => t.speaker === id))
+  const questByNpc = (id) => DATA.quests.find((q) => q.npc === id || (q.turns || []).some((t) => t.speaker === id))
     || sideQuests().find((q) => q.npc === id && sideOpen(q));
   const playerName = () => d().name || 'Local Host';
 
@@ -203,7 +203,20 @@
       const s = playerSheet();
       return spriteCanvas(s.src, s.kind, 96, true);
     }
+    if (!ch.face && ch.strip) return stripPortrait(ch.sprite, ch.strip);
     return el('img', { src: ch.face, alt: tx(ch, 'name') });
+  }
+
+  // Chân dung cho nhân vật chỉ có tờ người đi dạo (vd. Takashi): cắt phần đầu của ô 0
+  function stripPortrait(src, cells) {
+    const c = el('canvas', { class: 'host-canvas', width: 120, height: 120 });
+    const im = new Image();
+    im.onload = () => {
+      const cw = im.width / cells;
+      c.getContext('2d').drawImage(im, cw * 0.12, 0, cw * 0.76, cw * 0.76, 0, 0, 120, 120);
+    };
+    im.src = src;
+    return c;
   }
 
   /* ---------- HUD ---------- */
@@ -214,7 +227,7 @@
     cups.replaceChildren(...Array.from({ length: store.TEA_MAX }, (_, i) => el('span', { class: 'cup' + (i < d().tea ? ' active' : '') }, '☕')));
     cups.setAttribute('aria-label', L(`Trà Đá Helper: còn ${d().tea}/${store.TEA_MAX} cốc`, `Trà Đá Helper: ${d().tea}/${store.TEA_MAX} cups left`));
     $('#hud-booklets').textContent = `${bookletCount()}/${BOOKLETS.length}`;
-    $('#hud-lanterns').textContent = DATA ? `${questsDone()}/${DATA.quests.length}` : '0/4';
+    $('#hud-lanterns').textContent = DATA ? `${questsDone()}/${DATA.quests.length}` : '0/5';
     const sound = $('#btn-sound');
     sound.textContent = d().soundOn ? '🔊' : '🔇';
     sound.setAttribute('aria-pressed', String(d().soundOn));

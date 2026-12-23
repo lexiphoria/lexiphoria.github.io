@@ -1,5 +1,5 @@
 {
-  "version": "5.0",
+  "version": "IT-2027.01",
   "game_module": "Immersion Town – Local Host Edition (tranh Đông Hồ)",
   "description": "RPG góc nghiêng 3/4 trên 4 bản đồ Tiled (data/maps/*.tmx); vị trí NPC đặt trong lớp Objects của bản đồ. Người học đóng vai Local Host đón du khách nước ngoài; người Việt (Chú Minh, Bác Tư) nói tiếng Việt, người học phiên dịch sang tiếng Anh. \"speaker\" tham chiếu \"characters\"; \"target_vocabulary\" tham chiếu id trong data/lexicon.json; từ khoá có nhiều cách nói được ngăn bằng dấu |.",
   "default_title": "Local Host tập sự",
@@ -19,7 +19,7 @@
       "call": { "vi": "Áo dài lụa tơ tằm Hội An may lấy ngay trong ngày đây cháu ơi!", "audio_file": "assets/audio/voice_local_vendor_tailor_vn.mp3" }
     },
     "emma": { "name": "Emma", "role": "Vlogger du lịch người Đức", "lang": "en", "voice": ["en-GB", "en-US"], "pitch": 1.1, "sprite": "assets/npc/emma.webp?v=20261011", "face": "assets/npc/emma_face.webp?v=20261011", "greet": "Hallo! These lanterns are so pretty!", "role_en": "German travel vlogger" },
-    "david": { "name": "Professor David", "role": "Nhà nghiên cứu di sản người Úc", "lang": "en", "voice": ["en-AU", "en-GB", "en-US"], "pitch": 0.9, "sprite": "assets/npc/david.webp?v=20261011", "face": "assets/npc/david_face.webp?v=20261011", "greet": "Good evening!", "role_en": "Australian heritage researcher" },
+    "david": { "name": "Professor David", "role": "Nhà nghiên cứu di sản người Úc", "lang": "en", "voice": ["en-AU", "en-GB", "en-US"], "pitch": 0.9, "sprite": "assets/npc/david.webp?v=20261011", "face": "assets/npc/david_face.webp?v=20261011", "greet": "Hello there!", "role_en": "Australian heritage researcher" },
     "tu": {
       "name": "Bác Tư",
       "role": "Người bán hoa đăng ở bến sông",
@@ -52,6 +52,7 @@
       "role_en": "Street vendor with a carrying pole",
       "call": { "vi": "Bánh ít lá gai, chè bắp nóng hổi đây, thanh toán VietQR nhanh gọn nha!", "audio_file": "assets/audio/voice_local_vendor_food_vn.mp3" }
     },
+    "takashi": {"name": "Takashi", "role_en": "Japanese nature photographer", "lang": "en", "voice": ["en-US", "en-GB"], "pitch": 1, "sprite": "assets/chars/walk_takashi.webp", "strip": 3, "greet": "Konnichiwa! Is this the river pier?"},
     "ambassador": {
       "name": "Lớp trưởng",
       "role": "Điều phối Đêm hội di sản",
@@ -66,429 +67,445 @@
   },
   "quests": [
     {
-      "id": "q_ev",
-      "icon": "⚡",
-      "title": "Bãi Xe Điện Ngoại Vi",
-      "title_en": "Outer EV Hub",
-      "zone": "ev",
-      "npc": "mark",
-      "card": "assets/scenes/ev_hub.webp",
-      "topic": "Giao thông xanh, trạm sạc xe điện và quy định phố đi bộ",
-      "topic_en": "Green transport, EV charging and walking-street rules",
-      "mission": "Mark vừa tới bãi xe điện ngoài phố cổ. Bạn giúp Mark sạc xe, giải thích quy định phố đi bộ và chỉ đường vào trung tâm bằng xe điện công cộng.",
-      "mission_en": "Mark has just arrived at the EV hub outside the old town. Help him charge his scooter, explain the walking-street rules and show him how to reach the centre by electric shuttle.",
-      "objectives": ["Chỉ chỗ sạc xe điện", "Giải thích quy định phố đi bộ", "Chỉ đường vào phố cổ", "Nói về lợi ích của giao thông xanh"],
-      "objectives_en": ["Show where to charge an EV", "Explain the walking-street rules", "Give directions to the old town", "Talk about the benefits of green transport"],
-      "target_vocabulary": ["ev-charging-station", "electric-scooter", "pedestrian-zone", "electric-shuttle", "qr-code"],
-      "turns": [
-        {
-          "speaker": "mark",
-          "text": "Hi there! My electric scooter is almost out of battery. Is there an EV charging station around here?",
-          "vi": "Chào bạn! Xe scooter điện của mình sắp hết pin. Quanh đây có trạm sạc xe điện không?",
-          "audio_file": "assets/audio/q_ev_t1.mp3",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "Yes, right here! Just scan the VietQR code on the charger to start charging.", "is_correct": true },
-            { "text": "Sorry, electric scooters are not allowed in Vietnam.", "is_correct": false, "why": "Câu này sai sự thật và không giúp được khách.", "why_en": "This is not true and does not help the visitor." },
-            { "text": "You should buy some petrol at the gas station.", "is_correct": false, "why": "Xe điện cần trạm sạc, không dùng xăng.", "why_en": "An electric scooter needs a charging station, not petrol." }
-          ],
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "mark",
-          "text": "Awesome! After that, can I ride my scooter into the old town?",
-          "vi": "Tuyệt! Sạc xong mình chạy xe vào phố cổ được không?",
-          "audio_file": "assets/audio/q_ev_t2.mp3",
-          "interaction_type": "phrase_builder",
-          "phrase_blocks": ["Sorry, the old town", "is a pedestrian zone,", "so you need to park", "your scooter here."],
-          "correct_response": "Sorry, the old town is a pedestrian zone, so you need to park your scooter here.",
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "mark",
-          "text": "No problem. Then how do I get to the Japanese Covered Bridge?",
-          "vi": "Không sao. Vậy mình tới Chùa Cầu bằng cách nào?",
-          "audio_file": "assets/audio/q_ev_t3.mp3",
-          "interaction_type": "typing",
-          "typing_hints": ["electric shuttle", "walk", "minutes", "take"],
-          "helper_prompt": { "term": "electric shuttle", "definition": "xe điện chở khách chạy vòng quanh khu phố", "energy_cost": 1 },
-          "sample_correct_response": "You can take the electric shuttle from here, or walk for about ten minutes.",
-          "reward": { "xp": 25 }
-        },
-        {
-          "speaker": "mark",
-          "text": "Why does Hoi An keep motorbikes out of the old town?",
-          "vi": "Sao Hội An lại không cho xe máy vào phố cổ?",
-          "audio_file": "assets/audio/q_ev_t4.mp3",
-          "interaction_type": "speaking",
-          "expected_keywords": ["quiet", "clean|pollution", "protect", "ancient houses|houses|heritage"],
-          "target_speech": "It keeps the streets quiet and the air clean, and it helps protect the ancient houses.",
-          "reward": { "xp": 30 }
-        },
-        {
-          "speaker": "mark",
-          "text": "That's so sustainable! Can I pay for the charger with my phone?",
-          "vi": "Bền vững thật! Mình trả tiền sạc bằng điện thoại được không?",
-          "audio_file": "assets/audio/q_ev_t5.mp3",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "Yes. Open your banking app and scan the QR code. It only takes a few seconds.", "is_correct": true },
-            { "text": "No, you can only pay with gold.", "is_correct": false, "why": "Câu này không thực tế.", "why_en": "This is not realistic." },
-            { "text": "Phones don't work in Hoi An.", "is_correct": false, "why": "Câu này sai và không giúp khách.", "why_en": "This is wrong and does not help the visitor." }
-          ],
-          "reward": { "xp": 20 }
-        }
-      ],
-      "rewards": { "xp": 40, "title": "Green Mobility Guide", "outfit": "indigo", "tea": 1 },
-      "finale": { "title": "Cắm sạc cho xe của Mark", "title_en": "Plug in Mark's scooter", "text": "Mark đã biết cách sạc. Bạn giúp anh ấy cắm dây sạc vào trạm nhé!", "text_en": "Mark knows how to charge now. Help him plug the cable into the station!", "button": "🔌 Cắm sạc", "button_en": "🔌 Plug in" }
-    },
-    {
-      "id": "q_tailor",
+      "id": "q_u6",
+      "unit": 6,
       "icon": "🧵",
-      "title": "Tiệm May Áo Dài Lấy Ngay",
-      "title_en": "Express Tailor Shop",
+      "title_en": "Unit 6 · Gender equality",
       "npc": "sarah",
-      "topic": "Trang phục, chọn chất liệu, lấy số đo và may đo theo yêu cầu",
-      "topic_en": "Clothing, choosing fabric, taking measurements and made-to-measure tailoring",
-      "mission": "Chú Minh không nói được tiếng Anh. Bạn làm Local Host giúp Sarah trao đổi số đo vai và eo, chọn lụa tơ tằm và hẹn giờ lấy áo dài trong ngày.",
-      "mission_en": "Chú Minh does not speak English. As the Local Host, help Sarah give her shoulder and waist measurements, choose mulberry silk and arrange a same-day pick-up time for her áo dài.",
-      "objectives": ["Hỏi số đo vai và eo", "Tư vấn chất liệu lụa tơ tằm", "Hẹn giờ thử áo và lấy áo"],
-      "objectives_en": ["Ask for shoulder and waist measurements", "Recommend mulberry silk", "Arrange the fitting and pick-up time"],
-      "target_vocabulary": ["custom-tailored", "silk-fabric", "measurements", "fitting", "alteration"],
-      "turns": [
-        {
-          "speaker": "sarah",
-          "text": "Hi! I'd love a custom-tailored áo dài, but I'm leaving Hoi An tomorrow evening. Is that possible?",
-          "vi": "Chào bạn! Mình rất muốn may đo một chiếc áo dài, nhưng tối mai mình rời Hội An rồi. Có kịp không?",
-          "audio_file": "assets/audio/q_tailor_t1.mp3",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "Yes! Mr. Minh can make it in one day, so you'll have it before you leave.", "is_correct": true },
-            { "text": "No. An áo dài always takes two weeks to make.", "is_correct": false, "why": "Tiệm may lấy ngay ở Hội An may được trong ngày. Local Host nên giúp khách tìm giải pháp.", "why_en": "Express tailors in Hoi An can make clothes in a day. A Local Host should help the visitor find a solution." },
-            { "text": "You should buy a T-shirt at the airport instead.", "is_correct": false, "why": "Câu này không trả lời điều khách cần.", "why_en": "This does not answer what the visitor needs." }
-          ],
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "minh",
-          "text": "Cháu hỏi giúp chú số đo vai và eo của khách nhé.",
-          "audio_file": "assets/audio/q_tailor_t2.mp3",
-          "prompt": "Chú Minh nhờ bạn nói với Sarah:",
-          "interaction_type": "phrase_builder",
-          "phrase_blocks": ["Mr. Minh needs", "to take your measurements", "for your shoulders", "and waist."],
-          "correct_response": "Mr. Minh needs to take your measurements for your shoulders and waist.",
-          "reward": { "xp": 20 },
-          "prompt_en": "Chú Minh asks you to tell Sarah:"
-        },
-        {
-          "speaker": "sarah",
-          "text": "Sure! My shoulders are 38 centimetres and my waist is 68. Which silk fabric is best for hot weather?",
-          "vi": "Được thôi! Vai mình 38 cm, eo 68 cm. Loại vải lụa nào hợp với thời tiết nóng nhất?",
-          "audio_file": "assets/audio/q_tailor_t3.mp3",
-          "interaction_type": "typing",
-          "typing_hints": ["Mulberry silk", "soft", "breathable", "cool"],
-          "helper_prompt": { "term": "breathable", "definition": "thoáng khí, mặc không bị bí nóng", "energy_cost": 1 },
-          "sample_correct_response": "I recommend Mulberry silk because it is soft, light and breathable in hot weather.",
-          "reward": { "xp": 25 }
-        },
-        {
-          "speaker": "minh",
-          "text": "Chiều nay khách quay lại thử áo lần đầu nhé. Chỗ nào chưa vừa thì chú sửa ngay.",
-          "audio_file": "assets/audio/q_tailor_t4.mp3",
-          "prompt": "Chú Minh nhờ bạn nói với Sarah:",
-          "interaction_type": "speaking",
-          "expected_keywords": ["come back", "afternoon", "fitting", "alteration|alter|fix"],
-          "target_speech": "Please come back this afternoon for your first fitting. If anything doesn't fit, Mr. Minh will do the alterations right away.",
-          "reward": { "xp": 30 },
-          "prompt_en": "Chú Minh asks you to tell Sarah:"
-        },
-        {
-          "speaker": "sarah",
-          "text": "Perfect! And when will my áo dài be ready to take home?",
-          "vi": "Tuyệt! Thế khi nào áo dài của mình xong để mang về?",
-          "audio_file": "assets/audio/q_tailor_t5.mp3",
-          "interaction_type": "phrase_builder",
-          "phrase_blocks": ["It will be ready", "tomorrow at 8 a.m.,", "before you leave", "Hoi An."],
-          "correct_response": "It will be ready tomorrow at 8 a.m., before you leave Hoi An.",
-          "reward": { "xp": 25 }
-        }
-      ],
-      "rewards": { "xp": 40, "title": "Hoi An Fashion Host", "outfit": "gold", "tea": 1 },
-      "finale": { "title": "Treo chiếc áo dài vừa may", "title_en": "Hang up the new áo dài", "text": "Chú Minh đã may xong áo cho Sarah. Bạn treo áo lên giá trước tiệm để Sarah thử nhé!", "text_en": "Chú Minh has finished Sarah's áo dài. Hang it on the rack in front of the shop so she can try it on!", "button": "👘 Treo áo", "button_en": "👘 Hang it up" },
-      "zone": "street",
-      "card": "assets/scenes/street.webp"
-    },
-    {
-      "id": "q_lantern",
-      "icon": "🏮",
-      "title": "Xưởng Làm Lồng Đèn Thủ Công",
-      "title_en": "Handicraft Lantern Workshop",
-      "npc": "emma",
-      "topic": "Nghệ thuật dân gian, thủ công mỹ nghệ và quà lưu niệm",
-      "topic_en": "Folk art, handicrafts and souvenirs",
-      "mission": "Emma muốn tự tay làm một chiếc đèn lồng để mang về nước. Bạn hướng dẫn Emma từng bước dán vải lụa lên khung tre.",
-      "mission_en": "Emma wants to make her own lantern to take home. Guide her step by step as she glues silk onto a bamboo frame.",
-      "objectives": ["Giới thiệu lớp làm đèn lồng", "Hướng dẫn làm khung tre", "Hướng dẫn dán và căng lụa", "Gợi ý cách mang đèn về nước"],
-      "objectives_en": ["Introduce the lantern-making class", "Explain how to make the bamboo frame", "Explain how to glue and stretch the silk", "Suggest how to take the lantern home"],
-      "target_vocabulary": ["bamboo-frame", "craftsmanship", "folding-lantern", "souvenir", "workshop"],
-      "turns": [
-        {
-          "speaker": "emma",
-          "text": "Wow, look at all these lanterns! Can I make one myself in this workshop?",
-          "vi": "Ôi, nhìn bao nhiêu là đèn lồng! Mình có thể tự làm một chiếc ở xưởng này không?",
-          "audio_file": "assets/audio/q_lantern_t1.mp3",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "Of course! Today you can make a folding lantern with a bamboo frame and silk.", "is_correct": true },
-            { "text": "Sorry, tourists can only look at the lanterns.", "is_correct": false, "why": "Xưởng có lớp thực hành cho du khách; câu này làm khách mất hứng.", "why_en": "The workshop runs hands-on classes for visitors; this reply would disappoint her." },
-            { "text": "Lanterns are only sold at the airport.", "is_correct": false, "why": "Câu này không đúng và không trả lời câu hỏi của khách.", "why_en": "This is not true and does not answer her question." }
-          ],
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "emma",
-          "text": "Great! So what do I do first?",
-          "vi": "Tuyệt! Vậy đầu tiên mình làm gì?",
-          "audio_file": "assets/audio/q_lantern_t2.mp3",
-          "interaction_type": "phrase_builder",
-          "phrase_blocks": ["First,", "bend the bamboo sticks", "and tie them together", "to make the frame."],
-          "correct_response": "First, bend the bamboo sticks and tie them together to make the frame.",
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "emma",
-          "text": "Done! My bamboo frame looks like a little cage. What's next?",
-          "vi": "Xong rồi! Khung tre của mình trông như một cái lồng nhỏ. Tiếp theo là gì?",
-          "audio_file": "assets/audio/q_lantern_t3.mp3",
-          "interaction_type": "typing",
-          "typing_hints": ["Next", "glue", "silk fabric", "stretch"],
-          "helper_prompt": { "term": "stretch", "definition": "kéo căng (tấm vải) cho phẳng", "energy_cost": 1 },
-          "sample_correct_response": "Next, put some glue on the frame and stretch the silk fabric over it carefully.",
-          "reward": { "xp": 25 }
-        },
-        {
-          "speaker": "emma",
-          "text": "It's beautiful! But I'm flying home on Sunday. How can I carry it in my suitcase?",
-          "vi": "Đẹp quá! Nhưng chủ nhật mình bay về rồi. Làm sao mang nó trong vali được?",
-          "audio_file": "assets/audio/q_lantern_t4.mp3",
-          "interaction_type": "speaking",
-          "expected_keywords": ["fold", "flat", "suitcase", "souvenir"],
-          "target_speech": "It's a folding lantern, so you can fold it flat and put it in your suitcase as a souvenir.",
-          "reward": { "xp": 30 }
-        },
-        {
-          "speaker": "emma",
-          "text": "Amazing craftsmanship! Why are Hoi An lanterns so special?",
-          "vi": "Tay nghề thật tuyệt! Vì sao đèn lồng Hội An đặc biệt vậy?",
-          "audio_file": "assets/audio/q_lantern_t5.mp3",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "They are handmade by local artisans, and the craft has been passed down for generations.", "is_correct": true },
-            { "text": "They are made by machines in big factories.", "is_correct": false, "why": "Đèn lồng Hội An nổi tiếng chính vì được làm thủ công.", "why_en": "Hoi An lanterns are famous precisely because they are handmade." },
-            { "text": "Because they are the cheapest lanterns in the world.", "is_correct": false, "why": "Câu này không nói được giá trị văn hoá của nghề làm đèn.", "why_en": "This misses the cultural value of lantern making." }
-          ],
-          "reward": { "xp": 20 }
-        }
-      ],
-      "rewards": { "xp": 40, "title": "Lantern Craft Guide", "tea": 1 },
-      "finale": { "title": "Treo chiếc đèn Emma vừa làm", "title_en": "Hang Emma's new lantern", "text": "Chiếc đèn lụa đầu tay của Emma đã xong. Bạn giúp cô ấy treo đèn lên dây đèn trước xưởng nhé!", "text_en": "Emma's first silk lantern is finished. Help her hang it on the lantern string outside the workshop!", "button": "🏮 Treo đèn", "button_en": "🏮 Hang the lantern" },
-      "zone": "street",
-      "card": "assets/scenes/street.webp"
-    },
-    {
-      "id": "q_cruise",
-      "icon": "🛶",
-      "title": "Thả Hoa Đăng Đêm Sông Hoài",
-      "title_en": "Wishing Lantern Eco-Cruise",
-      "npc": "david",
-      "topic": "Du thuyền đêm, phong tục ước nguyện và bảo vệ môi trường",
-      "topic_en": "Night cruises, wishing customs and protecting the environment",
-      "mission": "Đi cùng Professor David trên chuyến thuyền điện đêm sông Hoài, giải thích ý nghĩa thả hoa đăng và vì sao hoa đăng làm từ giấy phân huỷ sinh học.",
-      "mission_en": "Join Professor David on the night electric-boat cruise on the Hoai River. Explain the meaning of releasing flower lanterns and why they are made of biodegradable paper.",
-      "objectives": ["Giới thiệu thuyền điện sinh thái", "Hướng dẫn nghi thức thả hoa đăng", "Giải thích hoa đăng phân huỷ sinh học", "Nói về bảo tồn di sản"],
-      "objectives_en": ["Introduce the eco electric boat", "Explain the lantern-release ritual", "Explain biodegradable lanterns", "Talk about heritage preservation"],
-      "target_vocabulary": ["biodegradable-lantern", "night-cruise", "wishing-ceremony", "heritage-preservation"],
-      "turns": [
-        {
-          "speaker": "david",
-          "text": "Good evening! This boat is so quiet. Is it really electric?",
-          "vi": "Chào buổi tối! Con thuyền này êm quá. Có thật là chạy điện không?",
-          "audio_file": "assets/audio/q_cruise_t1.mp3",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "Yes! It's an eco-electric boat, so there's no engine noise and no oil in the river.", "is_correct": true },
-            { "text": "No, it has a big diesel engine.", "is_correct": false, "why": "Đây là thuyền điện sinh thái, không dùng động cơ dầu.", "why_en": "This is an eco electric boat; it has no diesel engine." },
-            { "text": "I don't know. Ask someone else.", "is_correct": false, "why": "Local Host nên chủ động giải thích cho khách.", "why_en": "A Local Host should take the lead and explain." }
-          ],
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "david",
-          "text": "Lovely. What do people do during the wishing ceremony?",
-          "vi": "Tuyệt. Mọi người làm gì trong nghi thức thả hoa đăng?",
-          "audio_file": "assets/audio/q_cruise_t2.mp3",
-          "interaction_type": "phrase_builder",
-          "phrase_blocks": ["You light the candle,", "make a wish,", "and gently place the lantern", "on the river."],
-          "correct_response": "You light the candle, make a wish, and gently place the lantern on the river.",
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "david",
-          "text": "But won't hundreds of paper lanterns pollute the Hoai River?",
-          "vi": "Nhưng hàng trăm chiếc hoa đăng giấy có làm ô nhiễm sông Hoài không?",
-          "audio_file": "assets/audio/q_cruise_t3.mp3",
-          "interaction_type": "typing",
-          "typing_hints": ["biodegradable", "paper", "break down", "protect"],
-          "helper_prompt": { "term": "biodegradable", "definition": "có thể tự phân huỷ trong tự nhiên, không gây ô nhiễm", "energy_cost": 1 },
-          "sample_correct_response": "No, these are biodegradable lanterns. The paper breaks down naturally, so they protect the river.",
-          "reward": { "xp": 25 }
-        },
-        {
-          "speaker": "tu",
-          "text": "Cháu nói với khách: tối nào cũng có tình nguyện viên vớt hoa đăng để sông luôn sạch.",
-          "audio_file": "assets/audio/q_cruise_t4.mp3",
-          "prompt": "Bác Tư nhờ bạn nói với Professor David:",
-          "interaction_type": "speaking",
-          "expected_keywords": ["volunteers|volunteer", "collect", "lanterns", "clean"],
-          "target_speech": "Every night, volunteers collect the lanterns to keep the river clean.",
-          "reward": { "xp": 30 },
-          "prompt_en": "Bác Tư asks you to tell Professor David:"
-        },
-        {
-          "speaker": "david",
-          "text": "Hoi An really cares about heritage preservation. Why is this town so important?",
-          "vi": "Hội An thật sự coi trọng việc bảo tồn di sản. Vì sao thị trấn này quan trọng đến vậy?",
-          "audio_file": "assets/audio/q_cruise_t5.mp3",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "Hoi An Ancient Town is a UNESCO World Heritage Site, so we protect its old houses, river and traditions.", "is_correct": true },
-            { "text": "It was built last year for tourists.", "is_correct": false, "why": "Phố cổ Hội An có lịch sử hàng trăm năm và là Di sản Thế giới từ năm 1999.", "why_en": "Hoi An Ancient Town is centuries old and has been a World Heritage Site since 1999." },
-            { "text": "Because it has the biggest shopping mall in Vietnam.", "is_correct": false, "why": "Câu này không liên quan đến giá trị di sản.", "why_en": "This has nothing to do with heritage value." }
-          ],
-          "reward": { "xp": 25 }
-        }
-      ],
-      "rewards": { "xp": 40, "title": "Green River Guardian", "tea": 2 },
-      "finale": { "title": "Thả hoa đăng ước nguyện", "title_en": "Release a wishing lantern", "text": "Thuyền đã ra giữa sông. Bạn và Professor David cùng thả một chiếc hoa đăng phân huỷ sinh học và ước nguyện nhé!", "text_en": "The boat is out on the river. Release a biodegradable flower lantern with Professor David and make a wish!", "button": "🪷 Thả hoa đăng", "button_en": "🪷 Release the lantern" },
-      "zone": "river",
-      "card": "assets/scenes/river.webp",
-      "time": "sunset"
-    }
-  ],
-  "side_quests": [
-    {
-      "id": "q_hoa",
-      "icon": "🍵",
-      "title": "Trà Sen Của Cô Hoa",
-      "title_en": "Cô Hoa's Lotus Tea",
-      "npc": "hoa",
-      "visitor": "mark",
-      "zone": "ev",
-      "card": "assets/scenes/ev_hub.webp",
-      "requires": "q_ev",
-      "topic": "Phiên dịch về đặc sản OCOP và truy xuất nguồn gốc",
-      "topic_en": "Interpreting about an OCOP speciality and traceability",
-      "mission": "Mark đang nghỉ chân ở quán Cà phê Đồng Lúa và tò mò về ly trà sen. Cô Hoa không nói được tiếng Anh, bạn phiên dịch giúp cô.",
-      "mission_en": "Mark is resting at the Rice Field Café and is curious about his lotus tea. Cô Hoa doesn't speak English, so you interpret for her.",
-      "objectives": ["Đáp lại câu hỏi của khách", "Phiên dịch lời Cô Hoa về trà sen", "Hướng dẫn quét mã QR truy xuất nguồn gốc"],
-      "objectives_en": ["Respond to the visitor's question", "Interpret what Cô Hoa says about lotus tea", "Explain how to scan the QR code for traceability"],
-      "target_vocabulary": ["lotus-tea", "ocop-product", "qr-code", "traceability"],
-      "rewards": { "xp": 30 },
-      "turns": [
-        {
-          "speaker": "mark",
-          "text": "Wow, this tea smells like flowers! What is it?",
-          "audio_file": "assets/audio/q_hoa_t1.mp3",
-          "vi": "Ồ, trà này thơm mùi hoa! Đây là trà gì vậy?",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "Good question! Let me ask the owner for you.", "is_correct": true },
-            { "text": "I don't know. Sorry.", "is_correct": false, "why": "Local Host nên chủ động hỏi giúp khách.", "why_en": "A Local Host should offer to ask for the visitor." },
-            { "text": "It's just coffee.", "is_correct": false, "why": "Đây là trà sen, không phải cà phê.", "why_en": "It's lotus tea, not coffee." }
-          ],
-          "reward": { "xp": 10 }
-        },
-        {
-          "speaker": "hoa",
-          "text": "Cháu nói với khách giúp cô: đây là trà sen OCOP của Hội An, ướp bằng hoa sen tươi.",
-          "audio_file": "assets/audio/q_hoa_t2.mp3",
-          "prompt": "Cô Hoa nhờ bạn nói với Mark:",
-          "prompt_en": "Cô Hoa asks you to tell Mark:",
-          "interaction_type": "speaking",
-          "expected_keywords": ["lotus tea", "OCOP", "Hoi An|local", "fresh|flowers|lotus flowers"],
-          "target_speech": "This is OCOP lotus tea from Hoi An. It is made with fresh lotus flowers.",
-          "reward": { "xp": 20 }
-        },
-        {
-          "speaker": "hoa",
-          "text": "Khách muốn mua thì một hũ 150 nghìn. Quét mã QR trên hũ là biết trà trồng ở đâu.",
-          "audio_file": "assets/audio/q_hoa_t3.mp3",
-          "prompt": "Mark muốn mua một hũ. Cô Hoa nhờ bạn nói:",
-          "prompt_en": "Mark wants to buy a jar. Cô Hoa asks you to say:",
-          "interaction_type": "typing",
-          "typing_hints": ["150,000 dong", "scan", "QR code", "jar"],
-          "helper_prompt": { "term": "traceability", "definition": "truy xuất nguồn gốc (biết sản phẩm được làm ở đâu, bởi ai)", "energy_cost": 1 },
-          "sample_correct_response": "A jar costs 150,000 dong. Scan the QR code on the jar to see where the tea is grown.",
-          "reward": { "xp": 25 }
-        }
-      ]
-    },
-    {
-      "id": "q_vendor",
-      "icon": "🧺",
-      "title": "Gánh Hàng Rong Của Cô Ba",
-      "title_en": "Cô Ba's Street Snacks",
-      "npc": "vendor",
-      "visitor": "sarah",
       "zone": "street",
       "card": "assets/scenes/street.webp",
-      "requires": "q_tailor",
-      "topic": "Phiên dịch về hàng rong, đòn gánh và mua bán",
-      "topic_en": "Interpreting about street food, the carrying pole and shopping",
-      "mission": "Sarah mặc chiếc áo dài mới dạo vườn phố và tò mò về gánh hàng của Cô Ba. Bạn phiên dịch giúp hai người.",
-      "mission_en": "Wearing her new áo dài, Sarah is strolling in the garden and is curious about Cô Ba's carrying pole. Interpret for them.",
-      "objectives": ["Đáp lại câu hỏi của Sarah", "Phiên dịch về gánh hàng rong", "Phiên dịch giá và lời mời ăn thử"],
-      "objectives_en": ["Answer Sarah's question", "Interpret about the street vendor's carrying pole", "Interpret the price and the invitation to try"],
-      "target_vocabulary": ["street-vendor", "carrying-pole", "bamboo"],
-      "rewards": { "xp": 30 },
-      "turns": [
+      "topic_en": "Gender equality in jobs, housework and education",
+      "mission_en": "Sarah is watching a man sew an áo dài at the tailor’s shop. Talk with her about gender equality in Viet Nam: jobs, housework at home, chances to study, and your own opinion.",
+      "opener": "Hello! I see a man sewing an áo dài here. At home, some people say sewing is a woman’s job. Is it the same in Viet Nam?",
+      "goals": [
         {
-          "speaker": "sarah",
-          "text": "Look at that lady! What is she carrying on her shoulder?",
-          "audio_file": "assets/audio/q_vendor_t1.mp3",
-          "vi": "Nhìn cô kia kìa! Cô ấy gánh gì trên vai vậy?",
-          "interaction_type": "multiple_choice",
-          "options": [
-            { "text": "That's a carrying pole. Let me ask her what she is selling.", "is_correct": true },
-            { "text": "It's a scooter for carrying food.", "is_correct": false, "why": "Cô Ba gánh hàng bằng đòn gánh tre, không phải xe.", "why_en": "Cô Ba uses a bamboo carrying pole, not a scooter." },
-            { "text": "Please don't talk to street vendors.", "is_correct": false, "why": "Local Host nên giúp khách tìm hiểu văn hoá địa phương.", "why_en": "A Local Host should help visitors discover local culture." }
+          "text": "Say that men and women can do the same jobs",
+          "keywords": [
+            "job|jobs|work as|career|careers",
+            "engineer|engineers|doctor|doctors|pilot|pilots|nurse|nurses|tailor|tailors|chef|chefs|driver|drivers"
           ],
-          "reward": { "xp": 10 }
+          "suggestions": [
+            "In Viet Nam, men and women can do the same jobs.",
+            "My aunt is an engineer and my uncle is a nurse.",
+            "I think anyone can be a tailor if they like it."
+          ]
         },
         {
-          "speaker": "vendor",
-          "text": "Cô bán bánh ít lá gai với chè bắp, gánh bằng đòn gánh tre như người Hội An xưa.",
-          "audio_file": "assets/audio/q_vendor_t2.mp3",
-          "prompt": "Cô Ba nhờ bạn nói với Sarah:",
-          "prompt_en": "Cô Ba asks you to tell Sarah:",
-          "interaction_type": "speaking",
-          "expected_keywords": ["street vendor|sells|snacks", "carrying pole|pole", "bamboo", "traditional|old|Hoi An"],
-          "target_speech": "She is a street vendor. She sells local snacks and carries them on a bamboo carrying pole, the traditional way in Hoi An.",
-          "reward": { "xp": 20 }
+          "text": "Talk about sharing housework in your family",
+          "keywords": [
+            "housework|chores|household chores|laundry|dishes",
+            "cook|cooks|cooking|clean|cleans|cleaning|wash|washes|washing",
+            "share|shares|sharing"
+          ],
+          "suggestions": [
+            "In my family, my dad cooks and my mom does the shopping.",
+            "My brother and I share the housework every weekend.",
+            "Everyone in my family helps with the chores."
+          ]
         },
         {
-          "speaker": "vendor",
-          "text": "Hai mươi nghìn một phần. Cháu mời cô ấy ăn thử đi, ngon lắm!",
-          "audio_file": "assets/audio/q_vendor_t3.mp3",
-          "prompt": "Sarah hỏi giá. Cô Ba nhờ bạn nói:",
-          "prompt_en": "Sarah asks about the price. Cô Ba asks you to say:",
-          "interaction_type": "typing",
-          "typing_hints": ["20,000 dong", "try", "delicious"],
-          "helper_prompt": { "term": "sweet corn soup", "definition": "chè bắp", "energy_cost": 1 },
-          "sample_correct_response": "It's 20,000 dong for one. Please try it, it's delicious!",
-          "reward": { "xp": 25 }
+          "text": "Talk about equal chances to go to school",
+          "keywords": [
+            "school|schools|study|studies|studying|education|university|college",
+            "equal opportunities|equal opportunity|same chance|same chances|equal chance|equal chances"
+          ],
+          "suggestions": [
+            "Boys and girls in Viet Nam have the same chance to go to school.",
+            "In my class, there are more girls than boys.",
+            "Girls can study at university and become leaders."
+          ]
+        },
+        {
+          "text": "Give your opinion about gender equality",
+          "keywords": [
+            "i think|in my opinion|i believe|i feel|i agree|i disagree",
+            "gender equality|equality|fair|unfair|discrimination|respect"
+          ],
+          "suggestions": [
+            "In my opinion, gender equality is important for everyone.",
+            "I think we should stop gender discrimination at school and at work.",
+            "I believe boys and girls should respect each other."
+          ]
         }
-      ]
+      ],
+      "fallbacks": [
+        "Interesting! In Viet Nam, can men and women do the same jobs?",
+        "What about at home? Who does the housework in your family?",
+        "Do boys and girls have the same chances to go to school here?",
+        "What do you think about gender equality? Is it important to you?",
+        "Thank you! I learned a lot about Viet Nam today. Is there anything else you want to tell me?"
+      ],
+      "target_vocabulary": [
+        "gender-equality",
+        "equal-opportunities",
+        "housework",
+        "share",
+        "career",
+        "discrimination"
+      ],
+      "rewards": {
+        "xp": 40,
+        "title": "Equality Champion",
+        "outfit": "gold",
+        "tea": 1
+      },
+      "finale": {
+        "title_en": "Hang up the new áo dài",
+        "text_en": "The tailor has finished Sarah’s áo dài. Hang it on the rack in front of the shop so she can try it on!",
+        "button_en": "👘 Hang it up"
+      }
+    },
+    {
+      "id": "q_u7",
+      "unit": 7,
+      "icon": "🌐",
+      "title_en": "Unit 7 · Viet Nam and international organisations",
+      "npc": "david",
+      "zone": "festival",
+      "card": "assets/scenes/festival.webp",
+      "topic_en": "Viet Nam, UNESCO and other international organisations",
+      "mission_en": "Professor David is looking at the UNESCO World Heritage sign near the Assembly Hall. Tell him about Hoi An’s title and about the international organisations Viet Nam works with.",
+      "opener": "Good afternoon! Is that the UNESCO World Heritage sign? When did Hoi An get this title?",
+      "goals": [
+        {
+          "text": "Tell David when Hoi An became a World Heritage Site",
+          "keywords": [
+            "1999|nineteen ninety nine",
+            "world heritage|heritage site",
+            "recognised|recognized|title"
+          ],
+          "suggestions": [
+            "Hoi An became a UNESCO World Heritage Site in 1999.",
+            "UNESCO recognised Hoi An Ancient Town in 1999."
+          ]
+        },
+        {
+          "text": "Name international organisations Viet Nam is a member of",
+          "keywords": [
+            "united nations|un|asean|wto|unicef|world bank|apec",
+            "member|members|international organisation|international organization|international organisations|international organizations"
+          ],
+          "suggestions": [
+            "Viet Nam is a member of the United Nations, ASEAN and the WTO.",
+            "Viet Nam joined ASEAN in 1995.",
+            "Viet Nam became a member of the UN in 1977."
+          ]
+        },
+        {
+          "text": "Explain how one organisation helps Viet Nam",
+          "keywords": [
+            "help|helps|helped|support|supports|supported",
+            "children|health|education|trade|economy|culture|heritage|poor"
+          ],
+          "suggestions": [
+            "UNICEF supports children’s health and education in Viet Nam.",
+            "UNESCO helps Viet Nam protect its heritage sites.",
+            "The WTO helps Viet Nam trade with other countries."
+          ]
+        },
+        {
+          "text": "Say what young people can do to help",
+          "keywords": [
+            "young people|students|teenagers",
+            "volunteer|volunteers|volunteering|take part|campaign|campaigns|club|clubs"
+          ],
+          "suggestions": [
+            "Young people can volunteer to keep Hoi An clean.",
+            "Students can join clubs and campaigns to help the community.",
+            "We can tell tourists about our heritage in English."
+          ]
+        }
+      ],
+      "fallbacks": [
+        "So when did Hoi An become a World Heritage Site?",
+        "Which international organisations is Viet Nam a member of?",
+        "How does one of these organisations help Viet Nam?",
+        "What can young people like you do to help?",
+        "Thank you, that is very useful for my research! Is there anything else you want to tell me?"
+      ],
+      "target_vocabulary": [
+        "international-organisation",
+        "member",
+        "unesco",
+        "world-heritage-site",
+        "unicef",
+        "support"
+      ],
+      "rewards": {
+        "xp": 40,
+        "title": "Heritage Ambassador",
+        "tea": 1
+      }
+    },
+    {
+      "id": "q_u8",
+      "unit": 8,
+      "icon": "🏮",
+      "title_en": "Unit 8 · New ways to learn",
+      "npc": "emma",
+      "zone": "street",
+      "card": "assets/scenes/street.webp",
+      "topic_en": "Online, face-to-face and blended learning",
+      "mission_en": "Emma learned lantern making from online videos. Talk with her about how you learn: English, online and face-to-face classes, phones and apps, and a tip for learning Vietnamese.",
+      "opener": "Hallo! I learned lantern making from online videos! How do students like you learn English?",
+      "goals": [
+        {
+          "text": "Tell Emma how you learn English",
+          "keywords": [
+            "english",
+            "watch|watching|listen|listening|read|reading|practise|practice|practising|practicing",
+            "video|videos|song|songs|movie|movies|film|films|book|books"
+          ],
+          "suggestions": [
+            "I learn English at school and watch videos at home.",
+            "I practise English by listening to songs and watching films."
+          ]
+        },
+        {
+          "text": "Compare online learning and face-to-face learning",
+          "keywords": [
+            "online",
+            "face to face|in person|classroom|in class",
+            "blended learning|blended"
+          ],
+          "suggestions": [
+            "I prefer face-to-face classes because I can talk to my friends.",
+            "Online learning is flexible, but it is hard to focus.",
+            "Blended learning mixes online and face-to-face lessons."
+          ]
+        },
+        {
+          "text": "Talk about the good and bad sides of learning with phones and apps",
+          "keywords": [
+            "phone|phones|smartphone|smartphones|laptop|laptops|tablet|tablets|device|devices|computer|computers",
+            "app|apps|application|applications|website|websites",
+            "useful|helpful|convenient|distracting|distracted|addicted"
+          ],
+          "suggestions": [
+            "Apps are useful because I can learn new words anywhere.",
+            "Using a phone too much can be distracting.",
+            "My laptop helps me find information quickly."
+          ]
+        },
+        {
+          "text": "Give Emma a tip for learning Vietnamese",
+          "keywords": [
+            "vietnamese",
+            "you should|tip|tips|advice",
+            "self study|every day|talk to|speak with"
+          ],
+          "suggestions": [
+            "You should learn ten Vietnamese words every day.",
+            "You can try a language app and talk to local people.",
+            "Self-study with videos is a good way to start."
+          ]
+        }
+      ],
+      "fallbacks": [
+        "How do you learn English? At school or at home?",
+        "Do you like online learning or face-to-face learning better? Why?",
+        "Do you use your phone or apps to learn? Are they good or bad for you?",
+        "I want to learn Vietnamese! Do you have a tip for me?",
+        "Danke! That was so helpful. Is there anything else you want to tell me about learning?"
+      ],
+      "target_vocabulary": [
+        "online-learning",
+        "face-to-face",
+        "blended-learning",
+        "app",
+        "device",
+        "self-study"
+      ],
+      "rewards": {
+        "xp": 40,
+        "title": "Smart Learning Guide",
+        "tea": 1
+      },
+      "finale": {
+        "title_en": "Hang Emma’s new lantern",
+        "text_en": "Emma’s first silk lantern is finished. Help her hang it on the lantern string outside the workshop!",
+        "button_en": "🏮 Hang the lantern"
+      }
+    },
+    {
+      "id": "q_u9",
+      "unit": 9,
+      "icon": "♻️",
+      "title_en": "Unit 9 · Protecting the environment",
+      "npc": "mark",
+      "zone": "ev",
+      "card": "assets/scenes/ev_hub.webp",
+      "topic_en": "Pollution, its causes and how to protect the environment",
+      "mission_en": "Mark has just arrived at the EV hub and saw plastic bottles by the road. Talk with him about pollution where you live, its causes, ways to protect the environment and what Hoi An does to stay green.",
+      "opener": "Hi there! Hoi An is beautiful, but I saw plastic bottles by the road. Is pollution a big problem where you live?",
+      "goals": [
+        {
+          "text": "Describe an environmental problem where you live",
+          "keywords": [
+            "pollution|polluted|pollute",
+            "air|water|river|rivers|beach|beaches|noise|smoke|dirty",
+            "plastic|rubbish|trash|garbage|waste"
+          ],
+          "suggestions": [
+            "Yes, there is a lot of plastic waste on the beach near my home.",
+            "Air pollution is a big problem in my city."
+          ]
+        },
+        {
+          "text": "Explain the causes of the problem",
+          "keywords": [
+            "because|cause|causes|caused|reason|reasons",
+            "throw|throws|throwing|motorbike|motorbikes|traffic|factory|factories"
+          ],
+          "suggestions": [
+            "It happens because people throw rubbish on the street.",
+            "Too many motorbikes cause air pollution.",
+            "Some factories put dirty water into the river."
+          ]
+        },
+        {
+          "text": "Suggest ways to protect the environment",
+          "keywords": [
+            "recycle|recycling|reuse|reusing|reduce|reducing",
+            "plant trees|plant more trees|clean up|pick up|reusable|save energy|save water|turn off",
+            "protect|protecting|protection"
+          ],
+          "suggestions": [
+            "We should reduce plastic bags and recycle bottles.",
+            "People can plant more trees and clean up the beach.",
+            "I always bring a reusable bottle to school."
+          ]
+        },
+        {
+          "text": "Tell Mark what Hoi An does to stay green",
+          "keywords": [
+            "electric vehicle|electric vehicles|electric car|electric cars|electric shuttle|electric scooter|ev|buggy",
+            "walking street|pedestrian|bicycle|bicycles|bike|bikes|cycling",
+            "no plastic|less plastic|green"
+          ],
+          "suggestions": [
+            "Hoi An uses electric vehicles to reduce air pollution.",
+            "The old town has walking streets with no motorbikes.",
+            "Many shops in Hoi An say no to plastic bags."
+          ]
+        }
+      ],
+      "fallbacks": [
+        "Is there an environmental problem where you live?",
+        "Why do you think this problem happens?",
+        "What can people do to protect the environment?",
+        "What does Hoi An do to stay green? I see electric vehicles here.",
+        "Thanks a lot! I’ll try to be a greener tourist. Is there anything else you want to tell me?"
+      ],
+      "target_vocabulary": [
+        "pollution",
+        "plastic-waste",
+        "recycle",
+        "reduce",
+        "environment",
+        "electric-vehicle"
+      ],
+      "rewards": {
+        "xp": 40,
+        "title": "Green Guardian",
+        "outfit": "indigo",
+        "tea": 1
+      },
+      "finale": {
+        "title_en": "Plug in Mark’s scooter",
+        "text_en": "Mark wants to ride green today. Help him plug his electric scooter into the charging station!",
+        "button_en": "🔌 Plug in"
+      }
+    },
+    {
+      "id": "q_u10",
+      "unit": 10,
+      "icon": "🌿",
+      "title_en": "Unit 10 · Ecotourism",
+      "npc": "takashi",
+      "zone": "river",
+      "card": "assets/scenes/river.webp",
+      "topic_en": "Ecotourism places near Hoi An and responsible travel",
+      "mission_en": "Takashi, a nature photographer from Japan, wants to see nature near Hoi An without harming it. Suggest an ecotourism place, say why it is eco-friendly, give rules for responsible tourists and explain how ecotourism helps local people.",
+      "opener": "Konnichiwa! I want to see nature near Hoi An without harming it. Where should I go?",
+      "goals": [
+        {
+          "text": "Suggest an ecotourism place near Hoi An",
+          "keywords": [
+            "cam thanh|coconut forest|coconut|basket boat|basket boats",
+            "cu lao cham|cham islands|cham island",
+            "tra que|vegetable village"
+          ],
+          "suggestions": [
+            "You should visit the Cam Thanh coconut forest.",
+            "Cu Lao Cham is a great place for ecotourism.",
+            "Tra Que vegetable village is near Hoi An."
+          ]
+        },
+        {
+          "text": "Explain why that place is eco-friendly",
+          "keywords": [
+            "eco friendly|environmentally friendly",
+            "nature|natural|protected|wildlife|forest|coral|plants",
+            "sustainable|organic|no plastic|without plastic"
+          ],
+          "suggestions": [
+            "It is eco-friendly because there are no big hotels.",
+            "The farmers there grow vegetables in a natural way.",
+            "Cu Lao Cham protects its coral and says no to plastic bags."
+          ]
+        },
+        {
+          "text": "Give rules for responsible tourists",
+          "keywords": [
+            "should not|shouldnt|dont|do not|must not|mustnt",
+            "litter|rubbish|trash|plastic|touch|feed|noise|quiet",
+            "responsible|respect"
+          ],
+          "suggestions": [
+            "You shouldn’t leave rubbish or use plastic bags.",
+            "Don’t touch the coral or pick the flowers.",
+            "A responsible tourist respects nature and local people."
+          ]
+        },
+        {
+          "text": "Say how ecotourism helps local people",
+          "keywords": [
+            "local people|local community|locals|villagers|farmers|fishermen",
+            "job|jobs|money|income|earn|earns|business"
+          ],
+          "suggestions": [
+            "Ecotourism gives local people more jobs.",
+            "Tourists buy food from farmers, so the local community earns money.",
+            "It helps people protect their village and culture."
+          ]
+        }
+      ],
+      "fallbacks": [
+        "Is there a nature place near Hoi An that you can recommend?",
+        "Why is that place good for the environment?",
+        "What rules should a responsible tourist follow there?",
+        "How does ecotourism help the local people?",
+        "Arigato! I will take beautiful photos and leave no trace. Is there anything else I should know?"
+      ],
+      "target_vocabulary": [
+        "ecotourism",
+        "eco-friendly",
+        "local-community",
+        "natural",
+        "responsible",
+        "sustainable"
+      ],
+      "rewards": {
+        "xp": 40,
+        "title": "Eco-tour Guide",
+        "tea": 2
+      },
+      "finale": {
+        "title_en": "Release a flower lantern",
+        "text_en": "Evening has come to the Hoai River. Release a biodegradable flower lantern with Takashi and make a wish!",
+        "button_en": "🪷 Release the lantern"
+      }
     }
   ],
   "ceremony": {
@@ -502,80 +519,167 @@
     "card": "assets/scenes/festival.webp",
     "topic": "Đáp lại lời cảm ơn và phát biểu tổng kết",
     "topic_en": "Responding to thanks and giving a closing speech",
-    "mission": "Cả 4 vị khách bạn giúp hôm nay đã đến Đêm hội để cảm ơn bạn. Hãy đáp lại lời cảm ơn thật lịch sự, rồi phát biểu ngắn trước khi nhận danh hiệu.",
-    "mission_en": "All 4 visitors you helped today have come to the Heritage Night to thank you. Respond politely, then give a short speech before you receive your title.",
-    "objectives": ["Đáp lại lời cảm ơn của Mark, Sarah, Emma và Professor David", "Phát biểu 2–3 câu: điều bạn thích nhất ở Hội An hôm nay"],
-    "objectives_en": ["Respond to thanks from Mark, Sarah, Emma and Professor David", "Give a 2–3 sentence speech: what you enjoyed most about Hoi An today"],
-    "target_vocabulary": ["wishing-ceremony", "heritage-preservation", "world-heritage-site"],
-    "rewards": { "xp": 100 },
+    "mission_en": "All five visitors you talked with have come to the Heritage Night to thank you. Respond politely, then give a short speech before you receive your title.",
+    "objectives_en": [
+      "Respond to thanks from Sarah, Professor David, Emma, Mark and Takashi",
+      "Give a 2–3 sentence speech: what you learned from the visitors"
+    ],
+    "target_vocabulary": [
+      "world-heritage-site",
+      "gender-equality",
+      "ecotourism"
+    ],
+    "rewards": {
+      "xp": 100
+    },
     "turns": [
       {
-        "speaker": "mark",
-        "text": "Thanks to you, my scooter is fully charged, and I found the best lotus tea in town!",
-        "audio_file": "assets/audio/q_ceremony_t1.mp3",
-        "vi": "Nhờ bạn mà xe mình sạc đầy, lại còn tìm được trà sen ngon nhất phố!",
-        "interaction_type": "multiple_choice",
-        "options": [
-          { "text": "You're welcome, Mark! I'm really glad I could help.", "is_correct": true },
-          { "text": "No problem. Now please pay me for my help.", "is_correct": false, "why": "Câu này thiếu lịch sự; Local Host giúp khách vì lòng hiếu khách.", "why_en": "This is impolite; a Local Host helps out of hospitality." },
-          { "text": "Yes, I know. I am the best guide in Hoi An.", "is_correct": false, "why": "Câu này khoe khoang. Hãy đáp lại lời cảm ơn thật khiêm tốn.", "why_en": "This sounds boastful. Accept thanks modestly." }
-        ],
-        "reward": { "xp": 10 }
-      },
-      {
         "speaker": "sarah",
-        "text": "Look, I'm wearing my new áo dài! Thank you for helping me talk to Mr. Minh.",
-        "audio_file": "assets/audio/q_ceremony_t2.mp3",
-        "vi": "Nhìn này, mình đang mặc áo dài mới! Cảm ơn bạn đã giúp mình nói chuyện với chú Minh.",
+        "text": "Thank you for telling me about gender equality in Viet Nam. I really enjoyed our talk!",
+        "vi": "Cảm ơn bạn đã kể cho mình về bình đẳng giới ở Việt Nam. Mình rất thích cuộc trò chuyện của chúng ta!",
         "interaction_type": "multiple_choice",
         "options": [
-          { "text": "You look wonderful in it! It was my pleasure.", "is_correct": true },
-          { "text": "Áo dài is only for Vietnamese people.", "is_correct": false, "why": "Câu này không đúng và làm khách buồn; du khách mặc áo dài là tôn trọng văn hoá.", "why_en": "Not true, and it would upset her; visitors wearing áo dài show respect for the culture." },
-          { "text": "It was too expensive for you.", "is_correct": false, "why": "Câu này bất lịch sự với khách.", "why_en": "This is rude to the visitor." }
+          {
+            "text": "You’re welcome, Sarah! I enjoyed talking with you too.",
+            "is_correct": true
+          },
+          {
+            "text": "Boys are better than girls anyway.",
+            "is_correct": false,
+            "why_en": "This goes against gender equality, the topic you talked about."
+          },
+          {
+            "text": "Yes, I know everything about it.",
+            "is_correct": false,
+            "why_en": "This sounds boastful. Accept thanks modestly."
+          }
         ],
-        "reward": { "xp": 10 }
-      },
-      {
-        "speaker": "emma",
-        "text": "My followers love the video of my silk lantern. You were a great teacher!",
-        "audio_file": "assets/audio/q_ceremony_t3.mp3",
-        "vi": "Người theo dõi mình rất thích video chiếc đèn lụa. Bạn là người thầy tuyệt vời!",
-        "interaction_type": "multiple_choice",
-        "options": [
-          { "text": "Thank you! I'm so happy you enjoyed making it.", "is_correct": true },
-          { "text": "Please delete the video. It is not good.", "is_correct": false, "why": "Câu này làm khách mất hứng.", "why_en": "This would spoil her joy." },
-          { "text": "Lanterns are boring.", "is_correct": false, "why": "Câu này không thể hiện niềm tự hào về nghề truyền thống.", "why_en": "This shows no pride in a traditional craft." }
-        ],
-        "reward": { "xp": 10 }
+        "reward": {
+          "xp": 10
+        }
       },
       {
         "speaker": "david",
-        "text": "Releasing that lantern on the Hoai River was magical. Thank you for explaining the tradition.",
-        "audio_file": "assets/audio/q_ceremony_t4.mp3",
-        "vi": "Thả hoa đăng trên sông Hoài thật kỳ diệu. Cảm ơn bạn đã giải thích phong tục.",
+        "text": "Thanks to you, I know when Hoi An became a World Heritage Site. Very useful for my research!",
+        "vi": "Nhờ bạn mà mình biết Hội An trở thành Di sản Thế giới khi nào. Rất có ích cho nghiên cứu của mình!",
         "interaction_type": "multiple_choice",
         "options": [
-          { "text": "My pleasure, Professor. I hope you come back to Hoi An soon!", "is_correct": true },
-          { "text": "The tradition is not important anymore.", "is_correct": false, "why": "Câu này sai; thả hoa đăng là một phần di sản Hội An.", "why_en": "Not true; releasing lanterns is part of Hoi An's heritage." },
-          { "text": "Next time, throw plastic lanterns into the river.", "is_correct": false, "why": "Đèn nhựa gây ô nhiễm sông.", "why_en": "Plastic lanterns pollute the river." }
+          {
+            "text": "My pleasure, Professor David. Good luck with your research!",
+            "is_correct": true
+          },
+          {
+            "text": "UNESCO is not important for Hoi An.",
+            "is_correct": false,
+            "why_en": "This is not true: the UNESCO title helps protect the old town."
+          },
+          {
+            "text": "Please pay me for the information.",
+            "is_correct": false,
+            "why_en": "This is impolite; a Local Host helps out of hospitality."
+          }
         ],
-        "reward": { "xp": 10 }
+        "reward": {
+          "xp": 10
+        }
+      },
+      {
+        "speaker": "emma",
+        "text": "I’m learning ten Vietnamese words a day, just like you said. Cảm ơn!",
+        "vi": "Mình đang học mười từ tiếng Việt mỗi ngày, đúng như bạn khuyên. Cảm ơn!",
+        "interaction_type": "multiple_choice",
+        "options": [
+          {
+            "text": "That’s great, Emma! Your Vietnamese will get better very quickly.",
+            "is_correct": true
+          },
+          {
+            "text": "Vietnamese is too hard for you.",
+            "is_correct": false,
+            "why_en": "This would discourage her. Encourage her instead."
+          },
+          {
+            "text": "Stop learning and just use a translation app.",
+            "is_correct": false,
+            "why_en": "This goes against the tip you gave her."
+          }
+        ],
+        "reward": {
+          "xp": 10
+        }
+      },
+      {
+        "speaker": "mark",
+        "text": "I picked up the plastic bottles and recycled them. Thanks for the green ideas!",
+        "vi": "Mình đã nhặt mấy chai nhựa và mang đi tái chế. Cảm ơn bạn vì những ý tưởng xanh!",
+        "interaction_type": "multiple_choice",
+        "options": [
+          {
+            "text": "Well done, Mark! Thank you for helping to protect our environment.",
+            "is_correct": true
+          },
+          {
+            "text": "Why? Plastic is not a problem.",
+            "is_correct": false,
+            "why_en": "This is not true: plastic waste pollutes the environment."
+          },
+          {
+            "text": "You should throw them in the river.",
+            "is_correct": false,
+            "why_en": "This would pollute the river."
+          }
+        ],
+        "reward": {
+          "xp": 10
+        }
+      },
+      {
+        "speaker": "takashi",
+        "text": "I took amazing photos at the Cam Thanh coconut forest, and I left no rubbish. Arigato!",
+        "vi": "Mình đã chụp được những bức ảnh tuyệt đẹp ở rừng dừa Cẩm Thanh, và không để lại rác. Cảm ơn!",
+        "interaction_type": "multiple_choice",
+        "options": [
+          {
+            "text": "I’m so glad, Takashi! Thank you for being a responsible tourist.",
+            "is_correct": true
+          },
+          {
+            "text": "Next time, take some coconut trees home.",
+            "is_correct": false,
+            "why_en": "This would harm nature; ecotourism protects it."
+          },
+          {
+            "text": "Photos of nature are boring.",
+            "is_correct": false,
+            "why_en": "This shows no interest in his work or in local nature."
+          }
+        ],
+        "reward": {
+          "xp": 10
+        }
       },
       {
         "speaker": "ambassador",
         "lang": "en",
-        "audio_file": "assets/audio/q_ceremony_t5.mp3",
-        "text": "Before we give you the title, please tell everyone: what did you enjoy most about Hoi An today?",
-        "vi": "Trước khi trao danh hiệu, bạn hãy nói với mọi người: hôm nay bạn thích nhất điều gì ở Hội An?",
-        "prompt": "Phát biểu 2–3 câu bằng tiếng Anh, dùng các từ đã học hôm nay.",
-        "prompt_en": "Give a short 2–3 sentence speech in English, using words you learned today.",
+        "text": "Before we give you the title, please tell everyone: what did you learn from our visitors today?",
+        "vi": "Trước khi trao danh hiệu, bạn hãy nói với mọi người: hôm nay bạn học được gì từ các vị khách?",
+        "prompt_en": "Give a short 2–3 sentence speech in English, using words you learned in the missions.",
         "interaction_type": "speaking",
-        "expected_keywords": ["enjoy|enjoyed|love|loved|like|liked", "lantern|lanterns", "áo dài|ao dai|silk|tailor", "river|boat|cruise", "walking street|old town|heritage|ancient", "help|helped|helping|visitors|tourists"],
+        "expected_keywords": [
+          "learn|learned|learnt|enjoy|enjoyed|love|loved|like|liked",
+          "gender equality|equal|housework",
+          "unesco|heritage|international",
+          "online|app|apps|learning",
+          "environment|pollution|recycle|plastic",
+          "ecotourism|eco friendly|nature|responsible"
+        ],
         "need": 3,
         "min_words": 15,
         "min_similarity": 0,
-        "target_speech": "I really enjoyed helping visitors in the old town today. I loved the silk lanterns and the áo dài, and releasing a lantern on the Hoai River was magical.",
-        "reward": { "xp": 40 }
+        "target_speech": "Today I learned a lot from our visitors. We talked about gender equality, new ways to learn and protecting the environment, and I told Takashi how to be a responsible tourist.",
+        "reward": {
+          "xp": 40
+        }
       }
     ]
   },

@@ -448,7 +448,7 @@
   <object id="42" name="" type="walker" x="64" y="326" width="640" height="6">
    <properties>
     <property name="kind" value="walker"/>
-    <property name="who" value="takashi"/>
+    <property name="who" value="john"/>
     <property name="speed" type="float" value="28"/>
     <property name="start" type="float" value="0.4"/>
     <property name="rest" type="float" value="2.5"/>
@@ -477,14 +477,14 @@
     <property name="word" value="reflection"/>
    </properties>
   </object>
-  <object id="46" name="david" type="npc" x="870" y="602" width="64" height="64">
+  <object id="46" name="takashi" type="npc" x="870" y="602" width="64" height="64">
    <properties>
     <property name="kind" value="npc"/>
     <property name="facing" value="up"/>
     <property name="until" value="all"/>
    </properties>
   </object>
-  <object id="47" name="q_cruise" type="finale" x="896" y="851" width="320" height="83">
+  <object id="47" name="q_u10" type="finale" x="896" y="851" width="320" height="83">
    <properties>
     <property name="kind" value="finale"/>
     <property name="act" value="release"/>

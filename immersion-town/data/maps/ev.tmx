@@ -327,7 +327,7 @@
   <object id="31" name="" type="walker" x="800" y="605" width="544" height="6">
    <properties>
     <property name="kind" value="walker"/>
-    <property name="who" value="takashi"/>
+    <property name="who" value="john"/>
     <property name="speed" type="float" value="30"/>
     <property name="start" type="float" value="0.6"/>
     <property name="rest" type="float" value="2.5"/>
@@ -510,25 +510,25 @@
    <properties>
     <property name="kind" value="npc"/>
     <property name="facing" value="down"/>
-    <property name="until" value="q_ev"/>
+    <property name="until" value="q_u6"/>
    </properties>
   </object>
   <object id="52" name="mark" type="npc" x="768" y="294" width="64" height="64">
    <properties>
     <property name="kind" value="npc"/>
     <property name="facing" value="down"/>
-    <property name="until" value="q_ev"/>
+    <property name="until" value="q_u9"/>
    </properties>
   </object>
   <object id="53" name="mark" type="npc" x="1059" y="765" width="64" height="64">
    <properties>
     <property name="kind" value="npc"/>
     <property name="facing" value="down"/>
-    <property name="after" value="q_ev"/>
+    <property name="after" value="q_u9"/>
     <property name="until" value="all"/>
    </properties>
   </object>
-  <object id="54" name="q_ev" type="finale" x="877" y="90" width="122" height="134">
+  <object id="54" name="q_u9" type="finale" x="877" y="90" width="122" height="134">
    <properties>
     <property name="kind" value="finale"/>
     <property name="act" value="charge"/>

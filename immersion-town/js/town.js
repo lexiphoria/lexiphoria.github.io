@@ -71,6 +71,8 @@
   const NPC_ART = {
     mark: ['mark', 126], sarah: ['sarah', 126], emma: ['emma', 126], david: ['david', 126],
     minh: ['cTailor', 125], tu: ['cLantern', 125], hoa: ['cOcop', 125], vendor: ['cVendor', 125],
+    // Giá trị thứ ba: ảnh là dải N ô (tờ người đi dạo), vẽ ô 0 (đứng nhìn thẳng)
+    takashi: ['wTakashi', 125, 3],
   };
 
   // Điểm chạm trên mặt tiền nhà (toạ độ trong ảnh gốc)
@@ -1466,7 +1468,7 @@
     npcArt(n) {
       if (n.id === 'ambassador') return [this.hooks.ambassadorArt(), 124];
       const a = NPC_ART[n.id];
-      return a ? [a[0], a[1]] : ['cBoy', 124];
+      return a ? [a[0], a[1], a[2] || 1] : ['cBoy', 124, 1];
     }
 
     collectLights() {
@@ -1687,9 +1689,10 @@
     }
 
     drawNpc(ctx, n, t) {
-      const [key, hgt] = this.npcArt(n);
+      const [key, hgt, cells = 1] = this.npcArt(n);
       const im = this.img[key];
-      const w = (im.width / im.height) * hgt;
+      const cw = im.width / cells;
+      const w = (cw / im.height) * hgt;
       const bob = Math.sin(t / 700 + n.x) > 0.7 ? 1.5 : 0;
       shadow(ctx, n.x, n.y, 24);
       ctx.save();
@@ -1697,7 +1700,7 @@
         ctx.translate(n.x * 2, 0);
         ctx.scale(-1, 1);
       }
-      ctx.drawImage(im, n.x - w / 2, n.y - hgt - bob, w, hgt);
+      ctx.drawImage(im, 0, 0, cw, im.height, n.x - w / 2, n.y - hgt - bob, w, hgt);
       ctx.restore();
     }
 

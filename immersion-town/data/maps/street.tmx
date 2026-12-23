@@ -775,24 +775,24 @@
    <properties>
     <property name="kind" value="npc"/>
     <property name="facing" value="down"/>
-    <property name="until" value="q_tailor"/>
+    <property name="until" value="q_u6"/>
    </properties>
   </object>
   <object id="80" name="sarah" type="npc" x="742" y="826" width="64" height="64">
    <properties>
     <property name="kind" value="npc"/>
     <property name="facing" value="left"/>
-    <property name="after" value="q_tailor"/>
+    <property name="after" value="q_u6"/>
     <property name="until" value="all"/>
    </properties>
   </object>
-  <object id="81" name="q_tailor" type="finale" x="74" y="506" width="58" height="27">
+  <object id="81" name="q_u6" type="finale" x="74" y="506" width="58" height="27">
    <properties>
     <property name="kind" value="finale"/>
     <property name="act" value="aodai"/>
    </properties>
   </object>
-  <object id="82" name="q_lantern" type="finale" x="1530" y="480" width="0" height="61">
+  <object id="82" name="q_u8" type="finale" x="1530" y="480" width="0" height="61">
    <properties>
     <property name="kind" value="finale"/>
     <property name="act" value="hang"/>

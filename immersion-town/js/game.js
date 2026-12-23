@@ -113,14 +113,24 @@
   const charOf = (id) => DATA.characters[id];
   const voiceOf = (ch) => ({ langs: (ch && ch.voice) || ['en-US', 'en-GB'], pitch: (ch && ch.pitch) || 1 });
   const isDone = (id) => Boolean((d().quests[id] || {}).done);
-  const sideQuests = () => DATA.side_quests || [];
-  const sideOpen = (q) => !q.requires || isDone(q.requires);
-  const isSide = (q) => sideQuests().includes(q);
   const allMainDone = () => questsDone() >= DATA.quests.length;
   // Điều kiện xuất hiện của NPC trong Tiled: id nhiệm vụ, hoặc 'all' (đã xong cả 4 nhiệm vụ chính)
   const cond = (id) => (id === 'all' ? allMainDone() : isDone(id));
-  const questByNpc = (id) => DATA.quests.find((q) => q.npc === id || (q.turns || []).some((t) => t.speaker === id))
-    || sideQuests().find((q) => q.npc === id && sideOpen(q));
+  const questByNpc = (id) => DATA.quests.find((q) => q.npc === id);
+  // Trạng thái nhiệm vụ 'done' | 'open' | 'locked': mở lần lượt, hoặc theo link buổi học ?buoi=N
+  const questStatesNow = () => S.questStates(DATA.quests.map((q) => q.id), DATA.quests.filter((q) => isDone(q.id)).map((q) => q.id), SESSION.buoi);
+  const questState = (q) => {
+    const i = DATA.quests.indexOf(q);
+    return i < 0 ? 'open' : questStatesNow()[i];
+  };
+  // Nhiệm vụ của hôm nay: nhiệm vụ đang mở đầu tiên, hoặc nhiệm vụ của buổi học trong link
+  const currentQuest = () => DATA.quests[S.currentQuestIndex(questStatesNow(), SESSION.buoi)] || null;
+  const lockText = (q) => {
+    const i = DATA.quests.indexOf(q);
+    const why = S.lockReason(i, questStatesNow(), SESSION.buoi);
+    if (why === 'session') return '🔒 Next session';
+    return why === 'order' ? `🔒 Unlocks after Unit ${DATA.quests[i - 1].unit}` : '';
+  };
   // Biệt danh chỉ hiện trên màn hình của chính em; không vào nhật ký, tệp tải về hay yêu cầu gửi AI
   const playerName = () => d().nick || 'Local Host';
   const S = IT.study;
@@ -467,16 +477,6 @@
     goStep(0);
   }
 
-  // Chuyến thuyền đêm chỉ khởi hành lúc hoàng hôn: người chơi chọn chờ thì đồng hồ nhảy tới hoàng hôn
-  function waitUntilSunset(q) {
-    d().clock = Math.max(d().clock || 0, 3);
-    save();
-    closeQuest();
-    checkPhase();
-    engine.autoNpc = q.npc;
-    openQuest(q);
-  }
-
   function renderQuest() {
     C.stopListening();
     C.stopAudio();
@@ -495,7 +495,6 @@
     const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
     const todo = vocab.filter((id) => store.wordState(id) !== 'known').sort((a, b) => store.priority(b) - store.priority(a));
     const known = vocab.filter((id) => store.wordState(id) === 'known');
-    const waitDusk = q.time === 'sunset' && !quest.replay && clockIndex() < 3;
     dialog(portraitOf(q.npc), tx(npc, 'name'), tx(npc, 'role'),
       el('h3', { class: 'dlg-title' }, `${q.icon} ${questTitle(q)}`, el('small', {}, ` · ${L(q.title_en, q.title)}`)),
       el('p', { class: 'dialogue-text' }, tx(q, 'mission')),
@@ -507,16 +506,13 @@
         : null,
       known.length ? el('p', { class: 'muted' }, `${L('✓ Bạn đã biết', '✓ You already know')}: ${known.map((id) => LEX[id].word).join(', ')}`) : null,
       quest.replay ? el('p', { class: 'notice' }, L('Bạn đã hoàn thành nhiệm vụ này. Chơi lại để luyện tập (không cộng thêm XP).', 'You have completed this mission. Play again for practice (no extra XP).')) : null,
-      waitDusk ? el('p', { class: 'notice' }, L('⛵ Chuyến thuyền đêm chỉ khởi hành lúc hoàng hôn.', '⛵ The night cruise only leaves at sunset.')) : null,
-      quest.resume && !waitDusk ? el('p', { class: 'notice' }, L(`📌 Bạn đang làm dở ở lượt ${quest.resume.step + 1}/${q.turns.length}.`, `📌 You stopped at turn ${quest.resume.step + 1}/${q.turns.length}.`)) : null,
+      quest.resume ? el('p', { class: 'notice' }, L(`📌 Bạn đang làm dở ở lượt ${quest.resume.step + 1}/${q.turns.length}.`, `📌 You stopped at turn ${quest.resume.step + 1}/${q.turns.length}.`)) : null,
       el('div', { class: 'action-bar' },
         el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, L('Để sau', 'Later')),
-        waitDusk
-          ? el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => waitUntilSunset(q) }, L('🌇 Chờ tới hoàng hôn ➔', '🌇 Wait until sunset ➔'))
-          : quest.resume
-            ? [el('button', { class: 'btn-action', type: 'button', onclick: restartQuest }, L('↺ Làm lại từ đầu', '↺ Start over')),
-              el('button', { class: 'btn-action btn-primary', type: 'button', onclick: resumeQuest }, L(`Tiếp tục lượt ${quest.resume.step + 1} ➔`, `Continue from turn ${quest.resume.step + 1} ➔`))]
-            : el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => goStep(0) }, L('Bắt đầu ➔', 'Start ➔'))));
+        quest.resume
+          ? [el('button', { class: 'btn-action', type: 'button', onclick: restartQuest }, L('↺ Làm lại từ đầu', '↺ Start over')),
+            el('button', { class: 'btn-action btn-primary', type: 'button', onclick: resumeQuest }, L(`Tiếp tục lượt ${quest.resume.step + 1} ➔`, `Continue from turn ${quest.resume.step + 1} ➔`))]
+          : el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => goStep(0) }, L('Bắt đầu ➔', 'Start ➔'))));
   }
 
   function renderTurn() {
@@ -1285,7 +1281,7 @@
 
   function finishQuest() {
     const { q } = quest;
-    // Bước cuối: một hành động nhỏ ngay trong cảnh (cắm sạc, treo áo dài, treo đèn, thả hoa đăng)
+    // Bước cuối: một hành động nhỏ ngay trong cảnh (treo áo dài, treo đèn, cắm sạc...)
     if (q.finale && !quest.replay && !quest.finaleDone && engine.hasFinale(q.id)) {
       renderFinale();
       return;
@@ -1294,55 +1290,78 @@
       finishCeremony();
       return;
     }
-    if (isSide(q)) {
-      finishSide();
-      return;
-    }
     const rec = d().quests[q.id] || {};
     const first = !rec.done;
     const doneBefore = questsDone();
+    const n = DATA.quests.length;
     const r = q.rewards || {};
-    const items = [el('li', {}, quest.replay ? L('⭐ Lượt luyện tập (không cộng XP)', '⭐ Practice run (no XP)') : `${L('⭐ XP từ các lượt', '⭐ XP from turns')}: +${quest.xp}`)];
+    const items = [el('li', {}, quest.replay ? '⭐ Practice run (no rewards)' : `⭐ XP from goals: +${quest.xp}`)];
     let outfit = null;
     if (first) {
       if (r.xp) {
         d().xp += r.xp;
-        items.push(el('li', {}, `${L('🎁 Thưởng hoàn thành', '🎁 Completion bonus')}: +${r.xp} XP`));
+        items.push(el('li', {}, `🎁 Completion bonus: +${r.xp} XP`));
       }
-      if (addTitle(r.title)) items.push(el('li', {}, `${L('🏅 Danh hiệu mới', '🏅 New title')}: ${r.title}`));
+      if (addTitle(r.title)) items.push(el('li', {}, `🏅 New title: ${r.title}`));
       outfit = unlockOutfit(r.outfit);
-      if (outfit) items.push(el('li', {}, `${L('👘 Trang phục mới', '👘 New outfit')}: ${outfitName(outfit)}`));
+      if (outfit) items.push(el('li', {}, `👘 New outfit: ${outfitName(outfit)}`));
       if (r.tea) {
         const got = store.addTea(r.tea);
         if (got) items.push(el('li', {}, `☕ +${got} Trà Đá Helper`));
       }
-      items.push(el('li', {}, L('🧊 Quầy Trà Đá: +1 lượt đổi ly', '🧊 Iced-tea stall: +1 refill')));
+      items.push(el('li', {}, '🧊 Iced-tea stall: +1 refill'));
     }
     recordDone(q, rec);
-    if (quest.voice + quest.typed) items.push(el('li', {}, L(`🎙️ Nói: ${quest.voice} lượt · ⌨️ Gõ thay: ${quest.typed} lượt`, `🎙️ Spoken: ${quest.voice} · ⌨️ Typed: ${quest.typed}`)));
-    if (q.turns) items.push(el('li', {}, L(`🎯 Đúng ngay lần đầu: ${quest.firstTry}/${q.turns.length} lượt`, `🎯 Right on the first try: ${quest.firstTry}/${q.turns.length} turns`)));
     const nowDone = questsDone();
     DATA.bosses.forEach((b) => {
-      if (doneBefore < b.unlock_quests && nowDone >= b.unlock_quests) items.push(el('li', {}, L(`⚔️ Mở khoá Boss: ${b.name}. Tới Hội An Quán để khiêu chiến!`, `⚔️ Boss unlocked: ${b.name}. Challenge it at the Hoi An Assembly Hall!`)));
+      if (doneBefore < b.unlock_quests && nowDone >= b.unlock_quests) items.push(el('li', {}, `⚔️ Boss unlocked: ${b.name}. Challenge it at the Hoi An Assembly Hall!`));
     });
-    sideQuests().forEach((sq) => {
-      if (sq.requires === q.id && first) items.push(el('li', {}, L(`🤝 Mở việc nhỏ: ${questTitle(sq)}`, `🤝 New favour: ${questTitle(sq)}`)));
-    });
-    const allDone = nowDone === DATA.quests.length && doneBefore < DATA.quests.length;
-    if (first) items.push(el('li', {}, L(`🏮 Thắp đèn thứ ${nowDone}/${DATA.quests.length} trên cổng Đêm hội`, `🏮 Lantern ${nowDone}/${DATA.quests.length} lit on the Heritage Night gate`)));
-    if (allDone) items.push(el('li', {}, L('🌙 Đủ 4 đèn! Lên Quảng trường Hội An Quán dự lễ trao danh hiệu.', '🌙 All 4 lanterns are lit! Go to Assembly Hall Square for the award ceremony.')));
+    const allDone = nowDone === n && doneBefore < n;
+    if (first) items.push(el('li', {}, `🏮 Lantern ${nowDone}/${n} lit on the Heritage Night gate`));
+    if (allDone) items.push(el('li', {}, `🌙 All ${n} lanterns are lit! Go to Assembly Hall Square for the award ceremony.`));
     save();
     renderHud();
     afterDone();
-    const next = DATA.quests.find((x) => !isDone(x.id));
+
+    // Tổng kết cuộc trò chuyện (lấy từ nhật ký; biệt danh không có trong nhật ký)
+    const { log } = quest;
+    const sum = log ? S.summarize(log) : null;
+    const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
+    const used = log ? S.wordsUsed(log.turns.map((t) => t.student), vocab.map((id) => ({ id, keywords: [LEX[id].word, ...(LEX[id].forms || [])].join('|') })), C.scoreKeywords) : [];
+    const goalsMet = log ? log.goalsDone : [];
+    const summary = sum ? el('div', { class: 'talk-summary' },
+      el('h4', {}, '📊 Your conversation'),
+      el('ul', { class: 'reward-list' },
+        el('li', {}, `🎙️ Spoken: ${sum.voice} · ⌨️ Typed: ${sum.typed} · 💡 Suggestions: ${sum.suggestion}`),
+        el('li', {}, `↺ Said again: ${sum.retries}`),
+        el('li', {}, `🎯 Goals reached: ${goalsMet.length}/${q.goals.length}`,
+          goalsMet.length ? el('ul', {}, goalsMet.map((g) => el('li', {}, q.goals[g].text))) : null),
+        el('li', {}, `📌 Key words you used: ${used.length ? used.map((id) => LEX[id].word).join(', ') : 'none this time'}`))) : null;
+
+    const next = currentQuest();
+    const nextLine = next && !isDone(next.id)
+      ? `Next mission: ${next.icon} ${next.title_en} (${zoneLabel(next.zone)})`
+      : !allMainDone() && DATA.quests.some((x) => questState(x) === 'locked') ? 'The next mission opens in your next session. Until then you can talk again, review words or fight a Boss.' : null;
     const npc = charOf(q.npc);
-    dialog(portraitOf(q.npc), tx(npc, 'name'), L('Hoàn thành nhiệm vụ 🎉', 'Mission complete 🎉'),
-      el('h3', { class: 'dlg-title' }, `${q.icon} ${questTitle(q)}`),
+    dialog(portraitOf(q.npc), tx(npc, 'name'), 'Mission complete 🎉',
+      el('h3', { class: 'dlg-title' }, `${q.icon} ${q.title_en}`),
+      summary,
       el('ul', { class: 'reward-list' }, items),
-      next ? el('p', { class: 'muted' }, `${L('Nhiệm vụ tiếp theo', 'Next mission')}: ${next.icon} ${questTitle(next)} (${zoneLabel(next.zone)})`) : null,
+      nextLine ? el('p', { class: 'muted' }, nextLine) : null,
       el('div', { class: 'action-bar' },
-        outfit ? el('button', { class: 'btn-action', type: 'button', onclick: () => { wear(outfit.id); toast(`${L('👘 Đang mặc', '👘 Wearing')}: ${outfitName(outfit)}`); closeQuest(); } }, `${L('Mặc', 'Wear')} ${outfitName(outfit)}`) : null,
-        el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeQuest(); if (allDone) guideToCeremony(); } }, allDone ? L('🌙 Lên Đêm hội ➔', '🌙 Go to the Heritage Night ➔') : L('Đóng', 'Close'))));
+        log ? el('button', { class: 'btn-action', type: 'button', onclick: () => downloadHtml(S.logFileName(log), S.logToHtml([log])) }, '⬇️ Download log') : null,
+        outfit ? el('button', { class: 'btn-action', type: 'button', onclick: () => { wear(outfit.id); toast(`👘 Wearing: ${outfitName(outfit)}`); closeQuest(); } }, `Wear ${outfitName(outfit)}`) : null,
+        el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeQuest(); if (allDone) guideToCeremony(); } }, allDone ? '🌙 Go to the Heritage Night ➔' : 'Close')));
+  }
+
+  // Tải một trang HTML về máy (nhật ký, báo cáo): Blob và thẻ <a download> tạm thời
+  function downloadHtml(filename, html) {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    const a = el('a', { href: url, download: filename });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
   function guideToCeremony() {
@@ -1414,28 +1433,6 @@
       }, tx(f, 'button'))));
   }
 
-  // Việc nhỏ của người địa phương: chỉ thưởng XP, không tính vào 4 nhiệm vụ chính
-  function finishSide() {
-    const { q } = quest;
-    const rec = d().quests[q.id] || {};
-    const items = [el('li', {}, quest.replay ? L('⭐ Lượt luyện tập (không cộng XP)', '⭐ Practice run (no XP)') : `${L('⭐ XP từ các lượt', '⭐ XP from turns')}: +${quest.xp}`)];
-    const r = q.rewards || {};
-    if (!rec.done && r.xp) {
-      d().xp += r.xp;
-      items.push(el('li', {}, `${L('🎁 Thưởng giúp người địa phương', '🎁 Bonus for helping a local')}: +${r.xp} XP`));
-    }
-    recordDone(q, rec);
-    items.push(el('li', {}, L(`🎯 Đúng ngay lần đầu: ${quest.firstTry}/${q.turns.length} lượt`, `🎯 Right on the first try: ${quest.firstTry}/${q.turns.length} turns`)));
-    save();
-    renderHud();
-    afterDone();
-    const npc = charOf(q.npc);
-    dialog(portraitOf(q.npc), tx(npc, 'name'), L('Cảm ơn cháu nhiều! 🙏', 'Thank you so much! 🙏'),
-      el('h3', { class: 'dlg-title' }, `${q.icon} ${questTitle(q)}`),
-      el('ul', { class: 'reward-list' }, items),
-      el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: closeQuest }, L('Đóng', 'Close'))));
-  }
-
   /* ---------- Bảng (sheet) ---------- */
 
   function openSheet(title, ...body) {
@@ -1464,7 +1461,7 @@
         el('p', { class: 'notice' }, L(`Giấy chứng nhận và danh hiệu ${DATA.final_title} được trao tại Lễ trao danh hiệu ở Đêm hội di sản (Quảng trường Hội An Quán, buổi tối).`, `The certificate and the ${DATA.final_title} title are presented at the award ceremony at the Heritage Night (Assembly Hall Square, in the evening).`)),
         journeyRow(),
         el('p', { class: 'muted' }, all
-          ? L('Bạn đã thắp đủ 4 đèn. Lên Đêm hội ngay thôi!', 'All 4 lanterns are lit. Head to the Heritage Night now!')
+          ? L(`Bạn đã thắp đủ ${DATA.quests.length} đèn. Lên Đêm hội ngay thôi!`, `All ${DATA.quests.length} lanterns are lit. Head to the Heritage Night now!`)
           : L(`Hoàn thành thêm ${DATA.quests.length - questsDone()} nhiệm vụ để thắp đủ đèn trên cổng Đêm hội.`, `Complete ${DATA.quests.length - questsDone()} more mission(s) to light every lantern on the gate.`)),
         el('div', { class: 'action-bar' },
           el('button', { class: 'btn-action', type: 'button', onclick: closeSheet }, L('Đóng', 'Close')),
@@ -1499,32 +1496,31 @@
   function questCard(q) {
     const rec = d().quests[q.id] || {};
     const npc = charOf(q.npc);
-    const open = !isSide(q) || sideOpen(q);
-    const req = !open && DATA.quests.find((x) => x.id === q.requires);
-    return el('article', { class: 'quest-card dongho-panel' + (rec.done ? ' done' : '') + (open ? '' : ' locked') },
+    const state = questState(q);
+    const run = d().questRun[q.id];
+    const talked = run && run.conv ? userTurns(run.conv) : 0;
+    const status = state === 'locked' ? lockText(q)
+      : rec.done ? '✓ Completed'
+        : talked ? `In progress: turn ${Math.min(talked + 1, maxTurns())}/${maxTurns()}`
+          : `${maxTurns()} turns with ${tx(npc, 'name')}`;
+    return el('article', { class: 'quest-card dongho-panel' + (rec.done ? ' done' : '') + (state === 'locked' ? ' locked' : '') },
       el('img', { class: 'quest-thumb', src: q.card, alt: '' }),
       el('div', {},
-        el('h3', {}, `${q.icon} ${questTitle(q)}`),
+        el('h3', {}, `${q.icon} ${q.title_en}`),
         el('p', { class: 'muted' }, `${tx(npc, 'name')} · ${zoneLabel(q.zone)}`),
-        el('p', {}, tx(q, 'topic')),
+        el('p', {}, q.topic_en),
         el('div', { class: 'quest-foot' },
-          el('span', { class: 'status' }, !open
-            ? L(`🔒 Mở sau nhiệm vụ "${questTitle(req)}"`, `🔒 Unlocks after "${questTitle(req)}"`)
-            : rec.done ? L('✓ Đã hoàn thành', '✓ Completed')
-              : d().questRun[q.id] ? L(`Đang làm dở: lượt ${d().questRun[q.id].step + 1}/${q.turns.length}`, `In progress: turn ${d().questRun[q.id].step + 1}/${q.turns.length}`)
-                : L(`${q.turns.length} lượt hội thoại`, `${q.turns.length} dialogue turns`)),
-          el('button', { class: 'btn-action small btn-primary', type: 'button', disabled: !open, onclick: () => goToQuest(q) }, rec.done ? L('Chơi lại', 'Play again') : L('Đi tới ➔', 'Go ➔')))));
+          el('span', { class: 'status' }, status),
+          el('button', { class: 'btn-action small btn-primary', type: 'button', disabled: state === 'locked', onclick: () => goToQuest(q) }, rec.done ? 'Talk again' : 'Go ➔'))));
   }
 
   function openQuestLog() {
     reopenSheet = openQuestLog;
     openSheet(L('🎯 Nhiệm vụ Local Host', '🎯 Local Host Missions'),
-      el('p', { class: 'muted' }, L('Bạn là Local Host, đại sứ hiếu khách của Hội An. Gặp du khách có con dấu đỏ "!" trên đầu để giúp họ bằng tiếng Anh. Bấm "Đi tới" để hiện mũi tên đỏ chỉ đường.', 'You are a Local Host, Hoi An’s hospitality ambassador. Find visitors with a red "!" seal above their heads and help them in English. Tap "Go" to show a red arrow that points the way.')),
+      el('p', { class: 'muted' }, 'Talk in English with one visitor for each unit, Units 6 to 10. A mission opens when you finish the one before it. The visitor with a red "!" seal is waiting for you. Tap "Go" to show a red arrow that points the way.'),
+      SESSION.buoi ? el('p', { class: 'notice' }, `Today: Session ${SESSION.buoi}. Missions after ${DATA.quests[SESSION.buoi - 1].title_en.split(' · ')[0]} open in a later session.`) : null,
       journeyRow(),
       el('div', { class: 'quest-list' }, DATA.quests.map(questCard)),
-      sideQuests().length ? el('h4', {}, L('🤝 Việc nhỏ giúp người địa phương', '🤝 Local favours')) : null,
-      sideQuests().length ? el('p', { class: 'muted' }, L('Phiên dịch giúp cô bác người Hội An. Không bắt buộc, được thưởng XP.', 'Interpret for local people. Optional, with bonus XP.')) : null,
-      el('div', { class: 'quest-list' }, sideQuests().map(questCard)),
       d().ceremony
         ? el('div', { class: 'action-bar' }, el('button', { class: 'btn-action', type: 'button', onclick: openCertificate }, L('📜 Xem giấy chứng nhận', '📜 View certificate')))
         : allMainDone() ? el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeSheet(); guideToCeremony(); } }, L('🌙 Lên Đêm hội ➔', '🌙 Go to the Heritage Night ➔'))) : null);
@@ -1532,6 +1528,7 @@
 
   // Chưa xong: hiện mũi tên đỏ dẫn đường (người chơi tự đi qua các khu). Đã xong: dịch chuyển để chơi lại cho nhanh.
   function goToQuest(q) {
+    if (questState(q) === 'locked') return;
     closeSheet();
     const npc = charOf(q.npc);
     if (isDone(q.id)) {
@@ -1985,7 +1982,7 @@
         stat(L('ly trà đá đã nhặt', 'iced teas found'), `${s.teas}/${teaTotal}`),
         stat(L('đúng ngay lần đầu', 'right on the first try'), turns ? `${Math.round((s.firstTry / turns) * 100)}%` : '–'),
         stat(L('lượt nói / gõ thay', 'spoken / typed turns'), `${s.voice} / ${s.typed}`),
-        s.freeChat ? stat(L('câu trò chuyện tự do', 'free-chat lines'), s.freeChat) : null,
+        stat('suggestions used', s.suggestion || 0),
         stat(L('câu Boss đúng / sai', 'Boss answers right / wrong'), `${s.bossRight} / ${s.bossWrong}`)),
       el('h4', {}, L('🧭 Phong cách học của bạn', '🧭 Your learning style')),
       a.traits.length ? el('ul', { class: 'traits' }, a.traits.map(([icon, name, desc]) => el('li', {}, el('b', {}, `${icon} ${name}: `), desc))) : null,
@@ -2085,8 +2082,7 @@
     checkPhase();
     renderHud();
     if (SESSION.buoi) {
-      const states = S.questStates(DATA.quests.map((q) => q.id), DATA.quests.filter((q) => isDone(q.id)).map((q) => q.id), SESSION.buoi);
-      const q = DATA.quests[S.currentQuestIndex(states, SESSION.buoi)];
+      const q = currentQuest();
       if (q) engine.travelTo(q.npc);
     }
     onZone(engine.zone);
@@ -2099,8 +2095,6 @@
     const ch = charOf(id);
     if (!ch || !ch.chat) return;
     const c = ch.chat;
-    const locked = sideQuests().find((q) => q.npc === id && !sideOpen(q));
-    const lockedBy = locked && DATA.quests.find((q) => q.id === locked.requires);
     d().met[id] = true;
     dialog(portraitOf(id), tx(ch, 'name'), tx(ch, 'role'),
       el('p', { class: 'dialogue-text vi', lang: 'vi' }, `“${c.vi}”`),
@@ -2109,10 +2103,22 @@
       el('div', { class: 'dlg-tools' },
         el('button', { class: 'btn-action small', type: 'button', onclick: () => C.speak(c.en, voiceOf(null)) }, L('🔊 Nghe câu mẫu', '🔊 Hear the model')),
         el('button', { class: 'btn-action small', type: 'button', onclick: () => C.playLine(c.audio_file, c.vi, { langs: ['vi-VN', 'vi'] }) }, L('🔊 Nghe lời cô chú', '🔊 Hear the local'))),
-      locked ? el('p', { class: 'muted' }, L(`🤝 Việc nhỏ của ${tx(ch, 'name')} sẽ mở sau nhiệm vụ "${questTitle(lockedBy)}".`, `🤝 ${tx(ch, 'name')}'s favour unlocks after the "${questTitle(lockedBy)}" mission.`)) : null,
       el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: closeQuest }, L('Cảm ơn ạ!', 'Thank you!'))));
     save();
     if (d().soundOn) C.playLine(c.audio_file, c.vi, { langs: ['vi-VN', 'vi'] });
+  }
+
+  // Du khách của nhiệm vụ chưa mở chỉ chào một câu
+  function openLockedTourist(q) {
+    const ch = charOf(q.npc);
+    const i = DATA.quests.indexOf(q);
+    const line = S.lockReason(i, questStatesNow(), SESSION.buoi) === 'session'
+      ? "Hi! Let's talk in your next session."
+      : `Hi! Let's talk after you finish Unit ${DATA.quests[i - 1].unit}.`;
+    dialog(portraitOf(q.npc), tx(ch, 'name'), tx(ch, 'role'),
+      el('p', { class: 'dialogue-text', lang: 'en' }, `“${line}”`),
+      el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: closeQuest }, 'OK')));
+    if (d().soundOn) C.speak(line, voiceOf(ch));
   }
 
   function openAmbassador() {
@@ -2243,8 +2249,9 @@
     const questRow = (q) => {
       const rec = d().quests[q.id] || {};
       const run = d().questRun[q.id];
-      const status = rec.done ? L('✓ Hoàn thành', '✓ Completed') : run ? L(`Đang làm (lượt ${run.step + 1}/${q.turns.length})`, `In progress (turn ${run.step + 1}/${q.turns.length})`) : L('Chưa làm', 'Not started');
-      return row([esc(`${q.icon} ${questTitle(q)}`), status, rec.done ? `${rec.firstTry || 0}/${q.turns.length}` : '–', rec.done ? `${rec.voice || 0} / ${rec.typed || 0}` : '–']);
+      const talked = run && run.conv ? userTurns(run.conv) : 0;
+      const status = rec.done ? '✓ Completed' : talked ? `In progress (turn ${Math.min(talked + 1, maxTurns())}/${maxTurns()})` : questState(q) === 'locked' ? 'Locked' : 'Not started';
+      return row([esc(`${q.icon} ${q.title_en}`), status, rec.done ? `${rec.voice || 0} / ${rec.typed || 0}` : '–']);
     };
     const unknown = store.priorityList().filter((id) => LEX[id]);
     const known = Object.keys(d().words).filter((id) => LEX[id] && store.wordState(id) === 'known');
@@ -2254,7 +2261,7 @@
 <p class="meta"><b>Code:</b> ${esc(store.code || 'GUEST')} · <b>${L('Thời điểm', 'Date')}:</b> ${esc(date)}</p>
 <p class="meta"><b>${L('Danh hiệu', 'Title')}:</b> ${esc(d().title || tx(DATA, 'default_title'))} · <b>XP:</b> ${d().xp} · <b>${L('Nhiệm vụ', 'Missions')}:</b> ${questsDone()}/${DATA.quests.length} · <b>Booklets:</b> ${bookletCount()}/${BOOKLETS.length} · <b>${L('Lễ trao danh hiệu', 'Award ceremony')}:</b> ${d().ceremony ? '✓' : '–'}</p>
 <h3>${L('Nhiệm vụ', 'Missions')}</h3>
-${table([L('Nhiệm vụ', 'Mission'), L('Trạng thái', 'Status'), L('Đúng ngay lần đầu', 'Right first try'), L('Nói / Gõ', 'Spoken / Typed')], [...DATA.quests, ...sideQuests()].map(questRow))}
+${table(['Mission', 'Status', 'Spoken / Typed (last time)'], DATA.quests.map(questRow))}
 <h3>Boss</h3>
 ${table(['Boss', L('Số lần thắng', 'Wins'), L('Số lần đấu', 'Tries')], DATA.bosses.map((b) => { const r = d().bosses[b.id] || {}; return row([esc(b.name), r.wins || 0, r.tries || 0]); }))}
 <h3>Booklets</h3>
@@ -2270,7 +2277,7 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
 <li>${L('Câu đã dịch bằng Trà Đá', 'Lines translated with Trà Đá')}: ${s.translations}/${s.linesSeen}</li>
 <li>${L('Đúng ngay lần đầu', 'Right on the first try')}: ${turns ? `${Math.round((s.firstTry / turns) * 100)}% (${s.firstTry}/${turns})` : '–'}</li>
 <li>${L('Lượt nói / gõ thay', 'Spoken / typed turns')}: ${s.voice} / ${s.typed}</li>
-<li>${L('Câu trò chuyện tự do với du khách (AI)', 'Free-chat lines with visitors (AI)')}: ${s.freeChat || 0}</li>
+<li>Suggestions used: ${s.suggestion || 0}</li>
 <li>${L('Câu Boss đúng / sai', 'Boss answers right / wrong')}: ${s.bossRight} / ${s.bossWrong}</li>
 <li>${L('Lượt ôn từ', 'Word reviews')}: ${s.reviews}</li>
 </ul>
@@ -2281,13 +2288,7 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
 
   function downloadReport() {
     const html = `<!DOCTYPE html><html lang="${L('vi', 'en')}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Immersion Town · ${esc(store.code || 'GUEST')}</title><style>${REPORT_CSS}</style></head><body>${reportBody()}</body></html>`;
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-    const slug = store.code || 'GUEST';
-    const a = el('a', { href: url, download: `immersion-town-${slug}-${new Date().toISOString().slice(0, 10)}.html` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    downloadHtml(`immersion-town-${store.code || 'GUEST'}-${new Date().toISOString().slice(0, 10)}.html`, html);
   }
 
   function openReport() {
@@ -2403,9 +2404,8 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     onNpc(npc) {
       calledOut.add(npc.id);
       if (npc.id === 'ambassador') return openAmbassador();
-      // Du khách đang tham gia một việc nhỏ (Mark ở quán trà, Sarah ở gánh hàng rong) thì mở việc nhỏ đó
-      const favour = sideQuests().find((q) => sideOpen(q) && !isDone(q.id) && q.turns.some((t) => t.speaker === npc.id));
-      const q = favour || questByNpc(npc.id);
+      const q = questByNpc(npc.id);
+      if (q && questState(q) === 'locked') return openLockedTourist(q);
       if (q) openQuest(q);
       else openLocalChat(npc.id);
     },
@@ -2418,8 +2418,9 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     wantsAutoTalk(npc) {
       if (!DATA) return false;
       if (npc.id === 'ambassador') return !d().met.ambassador || (allMainDone() && !d().ceremony);
-      const q = DATA.quests.find((x) => x.npc === npc.id) || sideQuests().find((x) => x.npc === npc.id && sideOpen(x));
-      if (q) return !isDone(q.id);
+      // Chỉ du khách của nhiệm vụ hôm nay tự bắt chuyện
+      const q = questByNpc(npc.id);
+      if (q) return q === currentQuest() && !isDone(q.id);
       return !questByNpc(npc.id) && !d().met[npc.id];
     },
     onAction(action) {
@@ -2433,9 +2434,10 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     labelsOn: () => d().labels,
     questMark(npc) {
       if (DATA && npc.id === 'ambassador') return d().ceremony ? '✓' : !d().met.ambassador || allMainDone() ? '!' : null;
-      const q = DATA && (DATA.quests.find((x) => x.npc === npc.id) || sideQuests().find((x) => x.npc === npc.id && sideOpen(x)));
+      const q = DATA && questByNpc(npc.id);
       if (!q) return null;
-      return isDone(q.id) ? '✓' : '!';
+      if (isDone(q.id)) return '✓';
+      return q === currentQuest() ? '!' : null; // du khách của nhiệm vụ chưa mở không có dấu
     },
     greetFor(npc) {
       const q = DATA && questByNpc(npc.id);

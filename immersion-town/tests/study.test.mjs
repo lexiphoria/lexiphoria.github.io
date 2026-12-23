@@ -156,3 +156,23 @@ test('goalHits honours an optional per-goal need', () => {
   assert.deepEqual(hit('UNICEF helps children'), [0]);
   assert.deepEqual(hit('Young people can volunteer to help'), [1]);
 });
+
+test('lockReason: order without a link, session when the link caps it', () => {
+  const ids = ['q_u6', 'q_u7', 'q_u8', 'q_u9', 'q_u10'];
+  const free = S.questStates(ids, [], null);
+  assert.equal(S.lockReason(0, free, null), null);
+  assert.equal(S.lockReason(1, free, null), 'order');
+  const capped = S.questStates(ids, ['q_u6'], 1);
+  assert.equal(S.lockReason(0, capped, 1), null);
+  assert.equal(S.lockReason(1, capped, 1), 'session');
+  const linked3 = S.questStates(ids, [], 3);
+  assert.equal(S.lockReason(2, linked3, 3), null);
+  assert.equal(S.lockReason(3, linked3, 3), 'session');
+});
+
+test('wordsUsed lists mission words found in the student lines', () => {
+  const entries = [{ id: 'housework', keywords: 'housework' }, { id: 'share', keywords: 'share|shares|sharing' }, { id: 'career', keywords: 'career|careers' }];
+  const used = S.wordsUsed(['We share the cooking.', 'I do housework every day.'], entries, IT.core.scoreKeywords);
+  assert.deepEqual(plain(used), ['housework', 'share']);
+  assert.deepEqual(plain(S.wordsUsed([], entries, IT.core.scoreKeywords)), []);
+});

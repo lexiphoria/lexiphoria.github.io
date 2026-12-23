@@ -60,6 +60,12 @@
     return states.indexOf('open');
   }
 
+  // Why a mission is locked: 'session' (the teacher's link caps today's missions) or 'order' (finish the one before first)
+  function lockReason(i, states, buoi) {
+    if (states[i] !== 'locked') return null;
+    return buoi && i >= buoi ? 'session' : 'order';
+  }
+
   /* ---------- Goals and fallback lines ---------- */
 
   function goalHits(text, goals, score) {
@@ -80,6 +86,13 @@
     const general = fallbacks[4] || fallbacks[fallbacks.length - 1] || '';
     const order = [...unmet.map((i) => fallbacks[i]), general, ...[0, 1, 2, 3].map((i) => fallbacks[i])].filter(Boolean);
     return order.find((line) => line !== lastLine) || general;
+  }
+
+  // Mission words (entries: {id, keywords: 'word|forms'}) that appear in the student's lines, in entry order
+  function wordsUsed(texts, entries, score) {
+    const all = (texts || []).join(' \n ');
+    if (!all.trim()) return [];
+    return entries.filter((e) => score(all, [e.keywords]).count >= 1).map((e) => e.id);
   }
 
   /* ---------- Logs ---------- */
@@ -235,7 +248,9 @@ ${list.map(logTable).join('\n')}
     parseSession,
     questStates,
     currentQuestIndex,
+    lockReason,
     goalHits,
+    wordsUsed,
     nextFallback,
     newLog,
     addTurn,

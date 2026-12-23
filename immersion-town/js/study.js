@@ -79,14 +79,26 @@
     return out;
   }
 
-  // fallbacks[0..3] ask about goals 0..3; fallbacks[4] is the closing line.
-  // Unmet goals first, then the general line, then the goal lines again; never the same line twice in a row
+  // fallbacks[0..3] ask about goals 0..3; fallbacks[4] is a general follow-up line.
+  // Walk the unmet goals in turn, starting after the goal asked last time (wrapping round). One unmet goal left:
+  // alternate it with the general line. Every goal met: cycle general, goal 1..4. Never the same line twice in a row
   function nextFallback(fallbacks, goalsDone, lastLine) {
     const done = new Set(goalsDone || []);
-    const unmet = [0, 1, 2, 3].filter((i) => !done.has(i) && fallbacks[i]);
     const general = fallbacks[4] || fallbacks[fallbacks.length - 1] || '';
-    const order = [...unmet.map((i) => fallbacks[i]), general, ...[0, 1, 2, 3].map((i) => fallbacks[i])].filter(Boolean);
-    return order.find((line) => line !== lastLine) || general;
+    const goalIdx = [0, 1, 2, 3].filter((i) => fallbacks[i]);
+    const unmet = goalIdx.filter((i) => !done.has(i));
+    const pool = unmet.length ? unmet : [4, ...goalIdx];
+    const line = (i) => (i === 4 ? general : fallbacks[i]);
+    const at = pool.findIndex((i) => line(i) === lastLine);
+    const order = pool.slice(at + 1).concat(pool.slice(0, at + 1)).map(line);
+    if (unmet.length) order.push(general);
+    return order.find((l) => l && l !== lastLine) || general;
+  }
+
+  // Finished conversation: max sent turns and the tourist's reply after the last one
+  function conversationComplete(history, max) {
+    const h = history || [];
+    return h.filter((m) => m.role === 'user').length >= max && h.length > 0 && h[h.length - 1].role === 'assistant';
   }
 
   // Mission words (entries: {id, keywords: 'word|forms'}) that appear in the student's lines, in entry order
@@ -198,6 +210,7 @@
       <dt>Retries (Say it again)</dt><dd>${s.retries}</dd>
       <dt>Fallback / blocked replies</dt><dd>${s.fallbacks} / ${s.blocked}</dd>
       <dt>Goals reached</dt><dd>${log.goalsDone.map((g) => g + 1).join(', ') || 'none'}</dd>
+      <dt>Key words used</dt><dd>${Array.isArray(log.wordsUsed) && log.wordsUsed.length ? log.wordsUsed.map(esc).join(', ') : '—'}</dd>
       <dt>Speech recognition available</dt><dd>${log.canListen ? 'Yes' : 'No'}</dd>
       <dt>Browser</dt><dd>${esc(log.ua)}</dd>
       <dt>Version</dt><dd>${esc(log.version)}</dd>
@@ -253,6 +266,7 @@ ${list.map(logTable).join('\n')}
     goalHits,
     wordsUsed,
     nextFallback,
+    conversationComplete,
     newLog,
     addTurn,
     finishLog,

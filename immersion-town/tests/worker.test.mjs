@@ -115,6 +115,16 @@ test('handler: safe reply returns 200 with the tidied reply', async () => {
   assert.equal(sys.role, 'system');
 });
 
+test('handler: a three-sentence reply keeps the closing question', async () => {
+  const ai = fakeAI({ reply: 'Wow, that is really interesting! Many families in Australia share chores now. Who does the cooking in your family?' });
+  const r = await call(body({ conv: 'conv-three-1' }), { ai });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.reply, 'Wow, that is really interesting! Who does the cooking in your family?');
+  const plain = fakeAI({ reply: 'Good. Very good. Nice to meet you.' });
+  const r2 = await call(body({ conv: 'conv-three-2' }), { ai: plain });
+  assert.equal(r2.json.reply, 'Good. Very good.');
+});
+
 test('handler: guard unsafe or failing → blocked', async () => {
   const unsafe = await call(body({ conv: 'conv-unsafe-1' }), { ai: fakeAI({ guard: { response: 'unsafe\nS10' } }) });
   assert.equal(unsafe.status, 200);

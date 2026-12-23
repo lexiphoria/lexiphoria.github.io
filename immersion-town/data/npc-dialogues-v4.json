@@ -107,8 +107,10 @@
           "text": "Talk about equal chances to go to school",
           "keywords": [
             "school|schools|study|studies|studying|education|university|college",
-            "equal opportunities|equal opportunity|same chance|same chances|equal chance|equal chances"
+            "equal opportunities|equal opportunity|same chance|same chances|equal chance|equal chances",
+            "girls|boys|girl|boy|both|everyone|all children|daughters|sons"
           ],
+          "need": 2,
           "suggestions": [
             "Boys and girls in Viet Nam have the same chance to go to school.",
             "At my school, girls and boys study the same subjects.",
@@ -172,7 +174,7 @@
           "keywords": [
             "1999|nineteen ninety nine",
             "world heritage|heritage site",
-            "recognised|recognized|title"
+            "recognised|recognized|heritage title|unesco title"
           ],
           "suggestions": [
             "Hoi An became a UNESCO World Heritage Site in 1999.",
@@ -344,7 +346,7 @@
           "text": "Describe an environmental problem where you live",
           "keywords": [
             "pollution|polluted|pollute",
-            "air|water|river|rivers|beach|beaches|noise|smoke|dirty",
+            "dirty|smoke|smoky|noise|noisy|litter|littering",
             "plastic|rubbish|trash|garbage|waste"
           ],
           "suggestions": [
@@ -382,7 +384,7 @@
           "keywords": [
             "electric vehicle|electric vehicles|electric car|electric cars|electric shuttle|electric scooter|ev|buggy",
             "walking street|pedestrian|bicycle|bicycles|bike|bikes|cycling",
-            "no plastic|no to plastic|less plastic|green"
+            "no plastic|no to plastic|less plastic|go green|stay green|stays green|green city|green town"
           ],
           "suggestions": [
             "Hoi An uses electric vehicles to reduce air pollution.",

@@ -375,6 +375,7 @@
     u.lang = voice ? voice.lang : langs[0];
     u.rate = opts.rate || 0.92;
     u.pitch = opts.pitch || 1;
+    if (typeof opts.onEnd === 'function') u.onend = () => opts.onEnd();
     speechSynthesis.speak(u);
   }
 

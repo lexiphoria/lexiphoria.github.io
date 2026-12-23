@@ -139,3 +139,20 @@ test('dropAudio revokes the URL', () => {
   C.dropAudio(null);
   assert.deepEqual(calls.revoked, ['blob:voice-1']);
 });
+
+test('speak calls onEnd when the voice finishes (response time starts there)', () => {
+  const spoken = [];
+  const globals = {
+    speechSynthesis: { getVoices: () => [], speak: (u) => spoken.push(u), cancel() {} },
+    SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+  };
+  const C = loadBrowserScripts(['js/core.js'], { globals }).IT.core;
+  let ended = 0;
+  C.speak('Who does the cooking?', { onEnd: () => { ended += 1; } });
+  assert.equal(spoken.length, 1);
+  assert.equal(ended, 0);
+  spoken[0].onend();
+  assert.equal(ended, 1);
+  C.speak('No callback here.');
+  assert.doesNotThrow(() => spoken[1].onend && spoken[1].onend());
+});

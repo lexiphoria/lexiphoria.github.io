@@ -146,6 +146,13 @@ test('goal matching on typical answers: no ticks from overlapping words', async 
   assert.deepEqual(hits('q_u10', 'I do not know.'), []);
   assert.ok(hits('q_u10', 'Tourists should not litter on the beach.').includes(2));
   assert.ok(hits('q_u10', 'It is eco-friendly because there is a lot of nature.').includes(1));
+  // Everyday answers found in the final review must not tick a goal
+  assert.deepEqual(hits('q_u7', 'I do not know the title.'), []);
+  assert.deepEqual(hits('q_u9', 'I like green tea.'), []);
+  assert.deepEqual(hits('q_u9', 'Hoi An has a beautiful river.'), []);
+  assert.deepEqual(hits('q_u6', 'My mother works at a school.'), []);
+  assert.ok(hits('q_u9', 'The river near my house is very dirty.').includes(0));
+  assert.ok(hits('q_u6', 'Girls can go to school like boys.').includes(2));
   // Every prepared suggestion still reaches its own goal
   for (const q of DATA.quests) {
     q.goals.forEach((g, i) => g.suggestions.forEach((s) => assert.ok(hits(q.id, s).includes(i), `${q.id} goal ${i + 1}: ${s}`)));

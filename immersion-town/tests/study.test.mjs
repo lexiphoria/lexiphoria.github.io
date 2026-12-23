@@ -136,7 +136,7 @@ test('logToHtml escapes and embeds JSON', () => {
 test('nextFallback never repeats the last line, even after every goal is met', () => {
   const fb = ['A?', 'B?', 'C?', 'D?', 'Bye!'];
   assert.equal(S.nextFallback(fb, [0, 1, 2, 3], 'Bye!'), 'A?');
-  assert.equal(S.nextFallback(fb, [0, 1, 2, 3], 'A?'), 'Bye!');
+  assert.equal(S.nextFallback(fb, [0, 1, 2, 3], 'A?'), 'B?');
   assert.equal(S.nextFallback(fb, [0, 1, 2], 'Bye!'), 'D?');
   let last = '';
   for (let i = 0; i < 6; i++) {
@@ -182,4 +182,44 @@ test('wordsUsed lists mission words found in the student lines', () => {
   const used = S.wordsUsed(['We share the cooking.', 'I do housework every day.'], entries, IT.core.scoreKeywords);
   assert.deepEqual(plain(used), ['housework', 'share']);
   assert.deepEqual(plain(S.wordsUsed([], entries, IT.core.scoreKeywords)), []);
+});
+
+const fallbackRun = (fb, goalsDone, n) => {
+  const seq = [];
+  let last = '';
+  for (let i = 0; i < n; i++) { last = S.nextFallback(fb, goalsDone, last); seq.push(last); }
+  return seq;
+};
+
+test('fallback lines work through every unmet goal in turn (AI down for many turns)', () => {
+  const fb = ['A?', 'B?', 'C?', 'D?', 'Bye!'];
+  assert.deepEqual(fallbackRun(fb, [], 7), ['A?', 'B?', 'C?', 'D?', 'A?', 'B?', 'C?']);
+  assert.deepEqual(fallbackRun(fb, [0], 6), ['B?', 'C?', 'D?', 'B?', 'C?', 'D?']);
+  assert.deepEqual(fallbackRun(fb, [0, 1, 3], 4), ['C?', 'Bye!', 'C?', 'Bye!']);
+  assert.deepEqual(fallbackRun(fb, [0, 1, 2, 3], 6), ['Bye!', 'A?', 'B?', 'C?', 'D?', 'Bye!']);
+});
+
+test('conversationComplete: 8 sent turns and the reply after the 8th', () => {
+  const h = (users, endsWithReply) => {
+    const out = [{ role: 'assistant', content: 'Hi?' }];
+    for (let i = 0; i < users; i++) {
+      out.push({ role: 'user', content: `u${i}` });
+      if (i < users - 1 || endsWithReply) out.push({ role: 'assistant', content: `a${i}` });
+    }
+    return out;
+  };
+  assert.equal(S.conversationComplete(h(8, true), 8), true);
+  assert.equal(S.conversationComplete(h(8, false), 8), false);
+  assert.equal(S.conversationComplete(h(7, true), 8), false);
+  assert.equal(S.conversationComplete([], 8), false);
+});
+
+test('logToHtml lists the key words the student used', () => {
+  const log = S.newLog({ code: '10A1-07', questId: 'q_u6', unit: 6, startedAt: 1, ua: 'x', canListen: false });
+  S.addTurn(log, turn('typed'));
+  log.wordsUsed = ['gender equality', 'share <b>'];
+  const html = S.logToHtml([log]);
+  assert.match(html, /<dt>Key words used<\/dt><dd>gender equality, share &lt;b&gt;<\/dd>/);
+  delete log.wordsUsed;
+  assert.match(S.logToHtml([log]), /<dt>Key words used<\/dt><dd>—<\/dd>/);
 });

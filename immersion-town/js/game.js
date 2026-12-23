@@ -967,7 +967,7 @@
     if (fresh) {
       d().stats.linesSeen += 1;
       save();
-      if (d().soundOn) C.speak(conv.history[0].content, voiceOf(charOf(quest.q.npc)));
+      speakTourist(conv.history[0].content, quest.q);
     }
   }
 
@@ -990,6 +990,11 @@
     const max = maxTurns();
     const run = d().questRun[q.id];
     const conv = run && run.conv;
+    // 8 lượt xong mà chưa bấm Finish (đóng nhầm khung thoại): mở lại thẳng màn Finish, không có "Start over"
+    if (conv && S.conversationComplete(conv.history, max)) {
+      beginConversation(conv, false);
+      return;
+    }
     const done = conv ? userTurns(conv) : 0;
     const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
     const start = el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => beginConversation(newConversation(q), true) }, 'Start ➔');
@@ -1237,9 +1242,12 @@
     conv.history.push({ role: 'assistant', content: reply });
     conv.source = source;
     if (isLast) {
+      // 8 lượt và câu chào cuối: nhật ký xong ngay, kể cả khi em đóng khung thoại mà chưa bấm Finish
       conv.closing = { tourist: reply, touristSource: source };
       const target = quest && quest.conv === conv ? quest.log : log;
       target.closing = conv.closing;
+      target.wordsUsed = keyWordsUsed(q, target).map((id) => LEX[id].word);
+      if (!target.finished) S.finishLog(target, Date.now());
       store.saveLog(target);
     }
     d().stats.linesSeen += 1;
@@ -1247,13 +1255,30 @@
     // Khung thoại đã đóng thì câu trả lời vẫn nằm trong cuộc trò chuyện đã lưu, mở lại là thấy
     if (!quest || quest.conv !== conv) return;
     renderConversation();
-    if (d().soundOn) C.speak(reply, voiceOf(charOf(q.npc)));
+    speakTourist(reply, q);
+  }
+
+  // Đọc câu của du khách; thời gian trả lời tính từ lúc du khách nói xong (tắt tiếng thì từ lúc câu hiện ra)
+  function speakTourist(text, q) {
+    if (!d().soundOn) return;
+    const att = quest && quest.att;
+    C.speak(text, {
+      ...voiceOf(charOf(q.npc)),
+      onEnd: () => { if (att && quest && quest.att === att) att.shownAt = Date.now(); },
+    });
+  }
+
+  // Từ khoá của nhiệm vụ có trong các câu em đã nói/gõ (id trong lexicon)
+  function keyWordsUsed(q, log) {
+    const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
+    return S.wordsUsed(log.turns.map((t) => t.student), vocab.map((id) => ({ id, keywords: [LEX[id].word, ...(LEX[id].forms || [])].join('|') })), C.scoreKeywords);
   }
 
   function finishConversation() {
     const { log } = quest;
     if (quest.conv.closing) log.closing = quest.conv.closing;
-    S.finishLog(log, Date.now());
+    log.wordsUsed = keyWordsUsed(quest.q, log).map((id) => LEX[id].word);
+    if (!log.finished) S.finishLog(log, Date.now());
     store.saveLog(log);
     const sum = S.summarize(log);
     quest.voice = sum.voice;
@@ -1325,7 +1350,7 @@
     const { log } = quest;
     const sum = log ? S.summarize(log) : null;
     const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
-    const used = log ? S.wordsUsed(log.turns.map((t) => t.student), vocab.map((id) => ({ id, keywords: [LEX[id].word, ...(LEX[id].forms || [])].join('|') })), C.scoreKeywords) : [];
+    const used = log ? keyWordsUsed(q, log) : [];
     const goalsMet = log ? log.goalsDone : [];
     const summary = sum ? el('div', { class: 'talk-summary' },
       el('h4', {}, '📊 Your conversation'),
@@ -1499,7 +1524,8 @@
     const talked = run && run.conv ? userTurns(run.conv) : 0;
     const status = state === 'locked' ? lockText(q)
       : rec.done ? '✓ Completed'
-        : talked ? `In progress: turn ${Math.min(talked + 1, maxTurns())}/${maxTurns()}`
+        : run && run.conv && S.conversationComplete(run.conv.history, maxTurns()) ? `🎉 All ${maxTurns()} turns done: talk to ${tx(npc, 'name')} and tap Finish`
+          : talked ? `In progress: turn ${Math.min(talked + 1, maxTurns())}/${maxTurns()}`
           : `${maxTurns()} turns with ${tx(npc, 'name')}`;
     return el('article', { class: 'quest-card dongho-panel' + (rec.done ? ' done' : '') + (state === 'locked' ? ' locked' : '') },
       el('img', { class: 'quest-thumb', src: q.card, alt: '' }),

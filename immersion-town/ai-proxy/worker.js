@@ -130,11 +130,18 @@ export function systemPrompt(missionId, goalsDone, { lastTurn = false } = {}) {
   return `${m.persona}\n\n${RULES}\n\n${steer}${end}`;
 }
 
-// Tidy the reply: drop "thinking" blocks, quotes and markdown; keep at most 2 sentences / 45 words
+// Tidy the reply: drop "thinking" blocks, quotes and markdown; keep at most 2 sentences / 45 words.
+// The tourist's question carries the conversation, so a longer reply keeps its first sentence and its last question
 function tidy(text) {
   let t = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/[*_#`"“”]/g, '').replace(/\s+/g, ' ').trim();
   // Split at . ! ? followed by a space (keeps decimals such as 2.5)
-  t = t.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ').trim();
+  const parts = t.split(/(?<=[.!?])\s+/).filter(Boolean);
+  let keep = parts.slice(0, 2);
+  if (parts.length > 2 && !/\?$/.test(keep[1])) {
+    const question = parts.slice(2).reverse().find((p) => /\?$/.test(p));
+    if (question) keep = [parts[0], question];
+  }
+  t = keep.join(' ').trim();
   const words = t.split(' ');
   if (words.length > 45) t = `${words.slice(0, 45).join(' ').replace(/[,;:]$/, '')}…`;
   return t;

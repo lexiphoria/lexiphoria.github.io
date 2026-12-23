@@ -55,9 +55,10 @@
     });
   }
 
+  // Today's mission (the session link's) while it is not done; otherwise the first open one, so a student who missed a session catches up
   function currentQuestIndex(states, buoi) {
-    if (buoi) return Math.min(buoi, states.length) - 1;
-    return states.indexOf('open');
+    const today = buoi ? Math.min(buoi, states.length) - 1 : -1;
+    return states[today] === 'open' ? today : states.indexOf('open');
   }
 
   // Why a mission is locked: 'session' (the teacher's link caps today's missions) or 'order' (finish the one before first)

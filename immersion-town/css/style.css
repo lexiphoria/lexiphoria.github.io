@@ -987,6 +987,11 @@ button:disabled {
   color: #d9ccb0;
 }
 
+.version-tag {
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
 .seal {
   display: inline-block;
   padding: 0 6px;

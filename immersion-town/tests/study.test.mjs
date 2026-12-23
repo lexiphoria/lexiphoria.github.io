@@ -56,6 +56,13 @@ test('questStates: strict order without link, cap with link', () => {
   assert.equal(S.currentQuestIndex(S.questStates(ids, ids, null), null), -1);
 });
 
+test('after today\'s mission is done, the current mission is the first open one (missed sessions)', () => {
+  const ids = ['q_u6', 'q_u7', 'q_u8', 'q_u9', 'q_u10'];
+  assert.equal(S.currentQuestIndex(S.questStates(ids, ['q_u10'], 5), 5), 0);
+  assert.equal(S.currentQuestIndex(S.questStates(ids, ['q_u6', 'q_u8', 'q_u10'], 5), 5), 1);
+  assert.equal(S.currentQuestIndex(S.questStates(ids, ids.slice(0, 3), 3), 3), -1);
+});
+
 test('goalHits uses alternates', () => {
   const goals = [{ keywords: ['housework|chores'] }, { keywords: ['school'] }];
   assert.deepEqual(plain(S.goalHits('Boys do chores too', goals, IT.core.scoreKeywords)), [0]);

@@ -3,7 +3,10 @@
   'use strict';
 
   const IT = (window.IT = window.IT || {});
-  const STORE_KEY = 'immersionTown.v5';
+  // Bản luận văn (IT-2027.01): mỗi mã học sinh một hồ sơ riêng; bản lưu cũ immersionTown.v5 bị bỏ qua.
+  const PROFILE_PREFIX = 'immersionTown.v6:';
+  const LOGS_PREFIX = 'immersionTown.v6.logs:';
+  const GUEST = 'GUEST';
   const TEA_MAX = 5;      // Trà Đá Helper: số cốc tối đa
   const TEA_START = 3;
 
@@ -14,9 +17,8 @@
       xp: 0,
       tea: TEA_START,
       pos: null,       // { map, x, y }: vị trí trên bản đồ Tiled
-      name: '',
+      nick: '',        // biệt danh em tự đặt (tối đa 20 ký tự); không bao giờ vào nhật ký, tệp tải về hay yêu cầu gửi AI
       avatar: 'boy',   // Local Host nam (đồng phục) hoặc nữ (áo dài)
-      lang: 'en',      // ngôn ngữ chỉ dẫn: 'en' (mặc định) hoặc 'vi'
       zonesSeen: {},
       soundOn: true,
       labels: false,   // nhãn từ nổi trên vật đã khám phá (nút Nhãn từ để bật)
@@ -32,37 +34,83 @@
       outfit: 'white', // màu trang phục: white, indigo, gold, red
       titles: [],
       title: null,
-      questRun: {},    // lượt đang làm dở của từng nhiệm vụ: id → { step, xp, voice, typed, firstTry }
+      questRun: {},    // cuộc trò chuyện đang dở: id → { conv: { id, logId, history, turns, goalsDone, lastFallback } }
       clock: 0,        // giờ trong ngày (0 sáng … 4 tối); tự tăng theo số nhiệm vụ đã xong
       stallUsed: 0,    // số ly đã đổi ở quầy Trà Đá (mỗi nhiệm vụ chính xong được 1 ly)
       stallWait: 0,    // trả lời sai ở quầy thì chờ tới thời điểm này
-      stats: { pokes: 0, translations: 0, linesSeen: 0, firstTry: 0, retries: 0, voice: 0, typed: 0, bossRight: 0, bossWrong: 0, reviews: 0, teas: 0, freeChat: 0 },
+      stats: { pokes: 0, translations: 0, linesSeen: 0, firstTry: 0, retries: 0, voice: 0, typed: 0, bossRight: 0, bossWrong: 0, reviews: 0, teas: 0, suggestion: 0 },
     };
   }
 
-  function load() {
+  function readJSON(key) {
     try {
-      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-      if (saved && typeof saved === 'object') {
-        const base = defaults();
-        // 09/10/2026: nhãn từ chuyển sang mặc định tắt; tắt một lần cho bản lưu cũ, sau đó giữ lựa chọn của người chơi
-        if (!saved.labelsV) Object.assign(saved, { labels: false, labelsV: 2 });
-        return Object.assign(base, saved, { stats: Object.assign(base.stats, saved.stats || {}) });
+      const v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v && typeof v === 'object' ? v : null;
+    } catch (e) { return null; } /* bộ nhớ trình duyệt bị chặn: vẫn chơi được, chỉ không lưu */
+  }
+  function writeJSON(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* bỏ qua */ }
+  }
+  function storageKeys(prefix) {
+    const out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(prefix)) out.push(k);
       }
-    } catch (e) { /* bộ nhớ trình duyệt bị chặn: vẫn chơi được, chỉ không lưu */ }
-    return defaults();
+    } catch (e) { /* bỏ qua */ }
+    return out;
+  }
+
+  function load(code) {
+    const saved = readJSON(PROFILE_PREFIX + code);
+    if (!saved) return defaults();
+    const base = defaults();
+    return Object.assign(base, saved, { stats: Object.assign(base.stats, saved.stats || {}) });
   }
 
   const store = {
     TEA_MAX,
-    data: load(),
+    code: null,        // mã đang chơi (vd. 10A1-07) hoặc GUEST; null = chưa chọn hồ sơ nên chưa lưu gì
+    data: defaults(),
+    useProfile(code) {
+      this.code = code || GUEST;
+      this.data = load(this.code);
+      return this.data;
+    },
+    profiles() {
+      return storageKeys(PROFILE_PREFIX).map((k) => k.slice(PROFILE_PREFIX.length));
+    },
     save() {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { /* bỏ qua */ }
+      if (!this.code) return;
+      writeJSON(PROFILE_PREFIX + this.code, this.data);
     },
     reset() {
-      const keep = { soundOn: this.data.soundOn, labels: this.data.labels, labelsV: this.data.labelsV, name: this.data.name, avatar: this.data.avatar, lang: this.data.lang };
+      const keep = { soundOn: this.data.soundOn, labels: this.data.labels, labelsV: this.data.labelsV, nick: this.data.nick, avatar: this.data.avatar };
       this.data = Object.assign(defaults(), keep);
       this.save();
+    },
+
+    /* --- Nhật ký hội thoại: lưu trên máy theo từng mã, giáo viên tải về --- */
+    saveLog(log) {
+      const code = log.code || this.code || GUEST;
+      const key = LOGS_PREFIX + code;
+      const list = Array.isArray(readJSON(key)) ? readJSON(key) : [];
+      const i = list.findIndex((l) => l.id === log.id);
+      if (i >= 0) list[i] = log; else list.push(log);
+      writeJSON(key, list);
+    },
+    logs(code) {
+      const list = readJSON(LOGS_PREFIX + (code || this.code || GUEST));
+      return Array.isArray(list) ? list : [];
+    },
+    allLogs() {
+      return storageKeys(LOGS_PREFIX)
+        .flatMap((k) => { const l = readJSON(k); return Array.isArray(l) ? l : []; })
+        .sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0));
+    },
+    clearAllLogs() {
+      storageKeys(LOGS_PREFIX).forEach((k) => { try { localStorage.removeItem(k); } catch (e) { /* bỏ qua */ } });
     },
     addTea(n) {
       const before = this.data.tea;

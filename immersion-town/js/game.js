@@ -74,6 +74,9 @@
   let preferTyping = false;
   let reopenSheet = null;
   let lastPhase = null;
+  // Link buổi học ?buoi=N (mở nhiệm vụ 1..N) và trang giáo viên ?gv; đặt một lần trong init
+  let SESSION = { buoi: null, teacher: false };
+  const BUOI_KEY = 'immersionTown.buoi';
   const calledOut = new Set(); // người địa phương đã rao trong lượt chơi này
 
   /* ---------- Tiện ích ---------- */
@@ -118,7 +121,9 @@
   const cond = (id) => (id === 'all' ? allMainDone() : isDone(id));
   const questByNpc = (id) => DATA.quests.find((q) => q.npc === id || (q.turns || []).some((t) => t.speaker === id))
     || sideQuests().find((q) => q.npc === id && sideOpen(q));
-  const playerName = () => d().name || 'Local Host';
+  // Biệt danh chỉ hiện trên màn hình của chính em; không vào nhật ký, tệp tải về hay yêu cầu gửi AI
+  const playerName = () => d().nick || 'Local Host';
+  const S = IT.study;
 
   // Ngôn ngữ chỉ dẫn: 'en' (mặc định, nhập vai tiếng Anh) hoặc 'vi' (hỗ trợ học sinh mới bắt đầu)
   const viUI = () => d().lang === 'vi';
@@ -1258,10 +1263,10 @@
           all ? el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeSheet(); guideToCeremony(); } }, L('🧭 Chỉ đường tới Đêm hội', '🧭 Show me the way')) : null));
       return;
     }
-    const nameInput = el('input', { class: 'name-input', type: 'text', maxlength: 40, value: d().name || '', placeholder: L('Nhập tên của bạn', 'Enter your name'), 'aria-label': L('Tên Local Host', 'Local Host name') });
+    const nameInput = el('input', { class: 'name-input', type: 'text', maxlength: 40, value: d().nick || '', placeholder: 'Nickname (optional)', 'aria-label': 'Nickname on the certificate' });
     const nameLine = el('p', { class: 'cert-name' }, playerName());
     nameInput.addEventListener('input', () => {
-      d().name = nameInput.value.trim();
+      d().nick = S.normalizeNick(nameInput.value);
       save();
       nameLine.textContent = playerName();
     });
@@ -1276,7 +1281,7 @@
         el('p', {}, L(`đã hoàn thành ${questsDone()}/${DATA.quests.length} nhiệm vụ đón khách bằng tiếng Anh và được trao danh hiệu`, `has completed ${questsDone()}/${DATA.quests.length} English hosting missions and is awarded the title`)),
         el('p', { class: 'cert-award' }, `🏅 ${DATA.final_title}`),
         el('p', { class: 'muted' }, `⭐ ${d().xp} Cultural Host XP · ${date}`)),
-      el('label', { class: 'name-label' }, L('Tên in trên giấy chứng nhận: ', 'Name on the certificate: '), nameInput),
+      el('label', { class: 'name-label' }, 'Nickname on the certificate: ', nameInput),
       el('div', { class: 'action-bar' },
         el('button', { class: 'btn-action', type: 'button', onclick: () => window.print() }, L('🖨️ In', '🖨️ Print')),
         el('button', { class: 'btn-action btn-primary', type: 'button', onclick: closeSheet }, L('Đóng', 'Close'))));
@@ -1730,6 +1735,7 @@
         spriteCanvas(sheet.src, sheet.kind, 150, false),
         el('div', {},
           el('p', { class: 'profile-title' }, playerName()),
+          el('p', { class: 'muted' }, `Code: ${store.code || 'GUEST'}`),
           el('p', {}, `🏅 ${title}`),
           el('p', {}, `⭐ ${d().xp} Cultural Host XP`),
           el('p', { class: 'muted' }, `${L('Nhiệm vụ', 'Missions')} ${questsDone()}/${DATA.quests.length} · Booklets ${bookletCount()}/${BOOKLETS.length}`),
@@ -1790,53 +1796,92 @@
             updateChip();
             renderHud();
           },
-        }, L('↺ Chơi lại từ đầu', '↺ Start over'))));
+        }, L('↺ Chơi lại từ đầu', '↺ Start over')),
+        el('button', { class: 'link-btn', type: 'button', onclick: () => { savePosition(); location.reload(); } }, '⇄ Switch player')));
   }
 
   /* ---------- Màn tiêu đề ---------- */
 
   function showTitle() {
-    const started = d().xp > 0 || Object.keys(d().words).length > 0;
-    const name = el('input', { class: 'name-input', type: 'text', maxlength: 40, value: d().name || '', placeholder: L('Tên Local Host của bạn (không bắt buộc)', 'Your Local Host name (optional)'), 'aria-label': L('Tên Local Host', 'Local Host name') });
+    let avatar = 'boy';
+    let avatarTouched = false;
+    const today = SESSION.buoi ? DATA.quests[SESSION.buoi - 1] : null;
+    const code = el('input', {
+      class: 'name-input code-input', type: 'text', maxlength: 16, value: '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
+      placeholder: SESSION.buoi ? 'Class code, e.g. 10A1-07' : 'Class code (optional), e.g. 10A1-07', 'aria-label': 'Class code',
+    });
+    const nick = el('input', {
+      class: 'name-input', type: 'text', maxlength: 40, value: '', autocomplete: 'off',
+      placeholder: 'Nickname (optional)', 'aria-label': 'Nickname',
+    });
+    const error = el('p', { class: 'title-error', role: 'alert', hidden: true });
     const picks = Object.entries(AVATARS).map(([id, av]) => {
       const sh = playerSheet(id);
       return el('button', {
-        class: 'avatar-pick dongho-panel' + (d().avatar === id ? ' wearing' : ''), type: 'button', 'aria-pressed': String(d().avatar === id),
+        class: 'avatar-pick dongho-panel' + (avatar === id ? ' wearing' : ''), type: 'button', 'aria-pressed': String(avatar === id),
         onclick: () => {
-          d().avatar = id;
-          wear(d().outfit);
-          picks.forEach((b) => {
-            const on = b === picks[Object.keys(AVATARS).indexOf(id)];
+          avatar = id;
+          avatarTouched = true;
+          picks.forEach((b, i) => {
+            const on = Object.keys(AVATARS)[i] === id;
             b.classList.toggle('wearing', on);
             b.setAttribute('aria-pressed', String(on));
           });
         },
-      }, spriteCanvas(sh.src, sh.kind, 104, false), el('b', {}, L(...av.name)));
+      }, spriteCanvas(sh.src, sh.kind, 104, false), el('b', {}, av.name[1]));
     });
-    const langs = [['en', 'English'], ['vi', 'Tiếng Việt']].map(([code, label]) => el('button', {
-      class: 'lang-pick' + (d().lang === code ? ' active' : ''), type: 'button', lang: code, 'aria-pressed': String(d().lang === code),
-      onclick: () => { d().name = name.value.trim(); setLang(code); },
-    }, label));
+    const fail = (msg) => {
+      error.textContent = msg;
+      error.hidden = false;
+      code.focus();
+    };
+    const start = () => {
+      const raw = code.value.trim();
+      const c = raw ? S.normalizeCode(raw) : null;
+      if (raw && !c) return fail('Use letters, numbers and "-" only, e.g. 10A1-07.');
+      if (!c && SESSION.buoi) return fail('Enter your class code, e.g. 10A1-07.');
+      startProfile(c, avatar, avatarTouched, S.normalizeNick(nick.value));
+    };
+    code.addEventListener('keydown', (e) => { if (e.key === 'Enter') start(); });
+    nick.addEventListener('keydown', (e) => { if (e.key === 'Enter') start(); });
     $('#title-screen').replaceChildren(
       el('div', { class: 'title-card dongho-panel' },
         el('h1', { class: 'title-logo dongho-ink-text' }, 'Immersion Town'),
-        el('p', { class: 'title-sub' }, L('Bạn là Local Host, đại sứ hiếu khách của phố cổ. Dạo phố, chạm vào mọi thứ để khám phá từ vựng và giúp du khách bằng tiếng Anh.', 'You are a Local Host, the ancient town’s hospitality ambassador. Explore the streets, tap everything to discover new words and help visitors in English.')),
-        el('div', { class: 'lang-row', role: 'group', 'aria-label': L('Ngôn ngữ chỉ dẫn', 'Instruction language') }, el('span', {}, L('🌐 Chỉ dẫn:', '🌐 Instructions:')), langs),
-        el('div', { class: 'avatar-row', role: 'group', 'aria-label': L('Chọn nhân vật', 'Choose your character') }, picks),
-        name,
-        el('button', {
-          class: 'btn-action btn-primary big', type: 'button',
-          onclick: () => {
-            d().name = name.value.trim();
-            save();
-            $('#title-screen').hidden = true;
-            syncPause();
-            onZone(engine.zone);
-          },
-        }, started ? L('Tiếp tục hành trình ➔', 'Continue your journey ➔') : L('Bắt đầu hành trình ➔', 'Start your journey ➔')),
-        el('p', { class: 'title-help' }, L('Phím mũi tên / W A S D đi 4 hướng · chạm mặt đất để đi tới · chạm vật lấp lánh ✦ để tra từ · tới gần du khách để trò chuyện', 'Arrow keys / W A S D to walk in 4 directions · tap the ground to walk there · tap sparkling things ✦ to look up words · walk up to visitors to talk'))));
+        el('p', { class: 'title-sub' }, 'You are a Local Host in Hoi An. Talk with visitors from around the world in English: one mission for each unit, Units 6 to 10.'),
+        today ? el('p', { class: 'title-session' }, `Today: Session ${SESSION.buoi} · ${today.title_en}`) : null,
+        el('label', { class: 'title-field' }, el('span', {}, 'Your class code'), code),
+        el('label', { class: 'title-field' }, el('span', {}, 'Nickname'), nick, el('small', { class: 'muted' }, 'You don’t need to use your real name.')),
+        error,
+        el('div', { class: 'avatar-row', role: 'group', 'aria-label': 'Choose your character' }, picks),
+        el('button', { class: 'btn-action btn-primary big', type: 'button', onclick: start }, 'Start ➔'),
+        el('p', { class: 'title-help' }, 'Arrow keys / W A S D to walk · tap the ground to walk there · tap sparkling things ✦ to look up words · walk up to visitors to talk')));
     $('#title-screen').hidden = false;
     syncPause();
+  }
+
+  // Vào hồ sơ của một mã (hoặc GUEST): áp nhân vật, đặt người chơi; có link buổi học thì đưa tới du khách của buổi đó
+  function startProfile(code, avatar, avatarTouched, nick) {
+    const isNew = !store.profiles().includes(code || 'GUEST');
+    store.useProfile(code);
+    if (isNew || avatarTouched) d().avatar = avatar;
+    if (nick) d().nick = nick;
+    wear(d().outfit);
+    lastPhase = phase();
+    $('#title-screen').hidden = true;
+    syncPause();
+    engine.setGuide(null);
+    const pos = d().pos;
+    if (pos && engine.maps[pos.map]) engine.setPosition(pos.map, pos.x, pos.y);
+    else engine.enter('ev');
+    engine.refresh(true);
+    checkPhase();
+    renderHud();
+    if (SESSION.buoi) {
+      const states = S.questStates(DATA.quests.map((q) => q.id), DATA.quests.filter((q) => isDone(q.id)).map((q) => q.id), SESSION.buoi);
+      const q = DATA.quests[S.currentQuestIndex(states, SESSION.buoi)];
+      if (q) engine.travelTo(q.npc);
+    }
+    onZone(engine.zone);
   }
 
   /* ---------- Người địa phương, Đại sứ di sản và quầy Trà Đá ---------- */
@@ -1998,7 +2043,7 @@
     return `<div class="report">
 <p class="kicker">IMMERSION TOWN</p>
 <h2>${L('Báo cáo học tập', 'Learning report')}</h2>
-<p class="meta"><b>${L('Học sinh', 'Student')}:</b> ${esc(playerName())} · <b>${L('Thời điểm', 'Date')}:</b> ${esc(date)}</p>
+<p class="meta"><b>Code:</b> ${esc(store.code || 'GUEST')} · <b>${L('Thời điểm', 'Date')}:</b> ${esc(date)}</p>
 <p class="meta"><b>${L('Danh hiệu', 'Title')}:</b> ${esc(d().title || tx(DATA, 'default_title'))} · <b>XP:</b> ${d().xp} · <b>${L('Nhiệm vụ', 'Missions')}:</b> ${questsDone()}/${DATA.quests.length} · <b>Booklets:</b> ${bookletCount()}/${BOOKLETS.length} · <b>${L('Lễ trao danh hiệu', 'Award ceremony')}:</b> ${d().ceremony ? '✓' : '–'}</p>
 <h3>${L('Nhiệm vụ', 'Missions')}</h3>
 ${table([L('Nhiệm vụ', 'Mission'), L('Trạng thái', 'Status'), L('Đúng ngay lần đầu', 'Right first try'), L('Nói / Gõ', 'Spoken / Typed')], [...DATA.quests, ...sideQuests()].map(questRow))}
@@ -2027,9 +2072,9 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
   }
 
   function downloadReport() {
-    const html = `<!DOCTYPE html><html lang="${L('vi', 'en')}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Immersion Town · ${esc(playerName())}</title><style>${REPORT_CSS}</style></head><body>${reportBody()}</body></html>`;
+    const html = `<!DOCTYPE html><html lang="${L('vi', 'en')}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Immersion Town · ${esc(store.code || 'GUEST')}</title><style>${REPORT_CSS}</style></head><body>${reportBody()}</body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-    const slug = C.normalize(playerName()).replace(/\s+/g, '-') || 'local-host';
+    const slug = store.code || 'GUEST';
     const a = el('a', { href: url, download: `immersion-town-${slug}-${new Date().toISOString().slice(0, 10)}.html` });
     document.body.append(a);
     a.click();
@@ -2039,17 +2084,10 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
 
   function openReport() {
     reopenSheet = openReport;
-    const nameInput = el('input', { class: 'name-input', type: 'text', maxlength: 40, value: d().name || '', placeholder: L('Nhập tên của bạn', 'Enter your name'), 'aria-label': L('Tên học sinh', 'Student name') });
     const box = el('div', { class: 'report-wrap dongho-panel' });
     box.innerHTML = reportBody();
-    nameInput.addEventListener('input', () => {
-      d().name = nameInput.value.trim();
-      save();
-      box.innerHTML = reportBody();
-    });
     openSheet(L('📄 Báo cáo học tập', '📄 Learning report'),
       el('p', { class: 'muted' }, L('Gửi báo cáo này cho giáo viên: in ra, hoặc tải về tệp .html rồi nộp qua lớp học trực tuyến.', 'Send this report to your teacher: print it, or download the .html file and submit it to your online class.')),
-      el('label', { class: 'name-label' }, L('Tên học sinh: ', 'Student name: '), nameInput),
       el('div', { class: 'action-bar start' },
         el('button', { class: 'btn-action', type: 'button', onclick: () => window.print() }, L('🖨️ In báo cáo', '🖨️ Print')),
         el('button', { class: 'btn-action btn-primary', type: 'button', onclick: downloadReport }, L('⬇️ Tải về (.html)', '⬇️ Download (.html)'))),
@@ -2289,11 +2327,15 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
       return;
     }
     $('#loading').remove();
-    // Hiện màn tiêu đề trước khi vào bản đồ để bưu thiếp giới thiệu khu chỉ bật sau khi bấm Bắt đầu
+    let savedBuoi = null;
+    try { savedBuoi = sessionStorage.getItem(BUOI_KEY); } catch (e) { /* bỏ qua */ }
+    SESSION = S.parseSession(location.search, savedBuoi);
+    try {
+      if (SESSION.buoi) sessionStorage.setItem(BUOI_KEY, String(SESSION.buoi));
+    } catch (e) { /* bỏ qua */ }
+    // Bản đồ phía sau màn tiêu đề; hồ sơ (vị trí, tiến độ) chỉ nạp sau khi em nhập mã và bấm Start
+    engine.enter('ev');
     showTitle();
-    const pos = d().pos;
-    if (pos && engine.maps[pos.map]) engine.setPosition(pos.map, pos.x, pos.y);
-    else engine.enter('ev');
     lastPhase = phase();
     updateChip();
     bindControls();

@@ -803,30 +803,43 @@ button:disabled {
   box-shadow: 3px 3px 0 var(--ink-black);
 }
 
-/* Chọn ngôn ngữ chỉ dẫn ở màn tiêu đề */
-.lang-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+/* Ô mã lớp và biệt danh ở màn tiêu đề */
+.title-field {
+  display: grid;
+  gap: 4px;
+  width: 100%;
   font-size: 0.85rem;
   font-weight: 700;
+  text-align: left;
 }
 
-.lang-pick {
+.title-field small {
+  font-weight: 400;
+}
+
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.code-input::placeholder {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.title-session {
+  margin: 0;
   padding: 4px 12px;
-  font: inherit;
-  color: var(--ink-black);
-  cursor: pointer;
-  background: var(--do-paper-bg, #F5E6C8);
-  border: 2px solid var(--ink-black);
+  font-weight: 800;
+  color: #FFF8E7;
+  background: var(--green-indigo, #1B4D3E);
   border-radius: 999px;
 }
 
-.lang-pick.active {
-  color: #FFF8E7;
-  background: var(--green-indigo, #1B4D3E);
+.title-error {
+  margin: 0;
+  font-weight: 700;
+  color: var(--red-vermilion);
 }
 
 .name-input {

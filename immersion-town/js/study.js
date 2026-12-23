@@ -66,17 +66,20 @@
     const out = [];
     if (!text || !String(text).trim()) return out;
     goals.forEach((g, i) => {
-      if (score(text, g.keywords || []).count >= 1) out.push(i);
+      // need: how many keyword groups must appear (default 1); 2 for goals whose first group is a common word
+      if (score(text, g.keywords || []).count >= (g.need || 1)) out.push(i);
     });
     return out;
   }
 
   // fallbacks[0..3] ask about goals 0..3; fallbacks[4] is the closing line.
+  // Unmet goals first, then the general line, then the goal lines again; never the same line twice in a row
   function nextFallback(fallbacks, goalsDone, lastLine) {
     const done = new Set(goalsDone || []);
     const unmet = [0, 1, 2, 3].filter((i) => !done.has(i) && fallbacks[i]);
-    for (const i of unmet) if (fallbacks[i] !== lastLine) return fallbacks[i];
-    return fallbacks[4] || fallbacks[fallbacks.length - 1] || '';
+    const general = fallbacks[4] || fallbacks[fallbacks.length - 1] || '';
+    const order = [...unmet.map((i) => fallbacks[i]), general, ...[0, 1, 2, 3].map((i) => fallbacks[i])].filter(Boolean);
+    return order.find((line) => line !== lastLine) || general;
   }
 
   /* ---------- Logs ---------- */
@@ -164,7 +167,11 @@
         <td>${(t.lookups || []).map(esc).join(', ') || '—'}</td>
         <td>${t.translated ? 'Yes' : 'No'}</td>
         <td>${(t.goalsHit || []).map((g) => g + 1).join(', ') || '—'}</td>
-      </tr>`).join('');
+      </tr>`).join('') + (log.closing ? `
+      <tr class="closing">
+        <td>—</td>
+        <td colspan="9">Closing line: ${esc(log.closing.tourist)}<div class="src">${esc(SOURCE_LABEL[log.closing.touristSource] || log.closing.touristSource)}</div></td>
+      </tr>` : '');
     return `
   <section>
     <h2>${esc(log.code)} · Unit ${esc(log.unit)} (${esc(log.questId)})</h2>

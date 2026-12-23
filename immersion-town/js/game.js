@@ -46,8 +46,8 @@
     night: ['🌙 Đêm hội di sản đã bắt đầu ở Quảng trường Hội An Quán!', '🌙 The Heritage Night has begun at Assembly Hall Square!'],
   };
   const MIC_BLOCKED = [
-    'Micro đang bị chặn. Hãy cho phép dùng micro trong cài đặt trình duyệt rồi chọn "Chuyển sang nói", hoặc gõ câu trả lời bên dưới.',
-    'The microphone is blocked. Allow microphone access in your browser settings, then choose "Switch to speaking", or type your answer below.',
+    'Micro đang bị chặn. Hãy cho phép dùng micro trong cài đặt trình duyệt rồi thử nói lại, hoặc gõ câu trả lời bên dưới.',
+    'The microphone is blocked. Allow microphone access in your browser settings and try speaking again, or type your answer below.',
   ];
   const MIC_ERRORS = {
     'unsupported': [
@@ -332,6 +332,7 @@
   }
 
   function pokeWord(id) {
+    if (quest && quest.att) quest.att.lookups.add(id); // từ đã tra trong lượt đang làm, ghi vào nhật ký
     const firstEver = !d().words[id];
     store.pokeWord(id);
     save();
@@ -424,13 +425,14 @@
     C.stopListening();
     C.stopAudio();
     const run = d().questRun[q.id];
-    quest = { q, step: -1, mistakes: 0, xp: 0, voice: 0, typed: 0, firstTry: 0, replay: isDone(q.id), resume: run && run.step > 0 ? run : null };
+    quest = { q, step: -1, mistakes: 0, xp: 0, voice: 0, typed: 0, firstTry: 0, replay: isDone(q.id), resume: run && run.step > 0 ? run : null, conv: null, log: null, att: null };
     renderQuest();
   }
 
   function closeQuest() {
     C.stopListening();
     C.stopAudio();
+    if (quest && quest.att) C.dropAudio(quest.att.audioUrl);
     $('#dialog').hidden = true;
     quest = null;
     syncPause();
@@ -478,11 +480,16 @@
   function renderQuest() {
     C.stopListening();
     C.stopAudio();
-    if (quest.step < 0) renderBrief();
+    if (quest.conv) renderConversation();
+    else if (quest.step < 0) renderBrief();
     else renderTurn();
   }
 
   function renderBrief() {
+    if (isConversation(quest.q)) {
+      renderMissionBrief();
+      return;
+    }
     const { q } = quest;
     const npc = charOf(q.npc);
     const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
@@ -504,7 +511,6 @@
       quest.resume && !waitDusk ? el('p', { class: 'notice' }, L(`📌 Bạn đang làm dở ở lượt ${quest.resume.step + 1}/${q.turns.length}.`, `📌 You stopped at turn ${quest.resume.step + 1}/${q.turns.length}.`)) : null,
       el('div', { class: 'action-bar' },
         el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, L('Để sau', 'Later')),
-        quest.replay && AI_CHAT.endpoint && charOf(q.npc) ? el('button', { class: 'btn-action', type: 'button', onclick: () => openFreeChat(q) }, L(`💬 Trò chuyện với ${tx(charOf(q.npc), 'name')}`, `💬 Chat with ${tx(charOf(q.npc), 'name')}`)) : null,
         waitDusk
           ? el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => waitUntilSunset(q) }, L('🌇 Chờ tới hoàng hôn ➔', '🌇 Wait until sunset ➔'))
           : quest.resume
@@ -906,158 +912,361 @@
       modeBox);
   }
 
-  /* ---------- Trò chuyện tự do với du khách (AI qua máy chủ trung gian ai-proxy/worker.js) ---------- */
+  /* ---------- Nhiệm vụ trò chuyện Unit 6–10: du khách AI, tối đa 8 lượt, 4 mục tiêu để định hướng ---------- */
 
-  // Câu mở đầu của du khách, và câu dự phòng khi không gọi được AI (mất mạng, hết hạn mức)
-  const CHAT_OPENERS = {
-    mark: 'Thanks again for helping me charge my scooter! What else should I see around Hoi An today?',
-    sarah: 'Thank you so much for helping me with my ao dai! Which colour do you think suits me best?',
-    emma: 'My lantern looks amazing, thanks to you! What souvenir should I buy for my family in Germany?',
-    david: 'What a beautiful night on the river! Do Vietnamese families release lanterns at home too?',
-  };
-  const CHAT_FALLBACK = [
-    'Sorry, my phone lost the signal for a moment! Anyway, what is your favourite place in Hoi An?',
-    'Oops, the connection is slow here. Can you tell me a good local dish I should try?',
-    'My internet is not working well right now! What do you like to do at the weekend?',
-  ];
+  const isConversation = (q) => Boolean(q && Array.isArray(q.goals));
+  const maxTurns = () => Math.max(1, Math.min(S.MAX_TURNS, Number(AI_CHAT.max_turns) || S.MAX_TURNS));
+  // Câu chào cuối khi AI không trả lời được ở lượt cuối (câu soạn sẵn kết thúc bằng câu hỏi thì sẽ bị bỏ lửng)
+  const CLOSING_LINE = 'Thank you so much for talking with me today. Goodbye!';
+  const GOAL_XP = 5;
+  const randomId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  const userTurns = (conv) => conv.history.filter((m) => m.role === 'user').length;
+  const lastTourist = (conv) => [...conv.history].reverse().find((m) => m.role === 'assistant');
+  const sameText = (a, b) => C.normalize(a || '') === C.normalize(b || '');
+  const pendingReplies = new Set(); // mã cuộc trò chuyện đang chờ AI, để không gửi hai lần
 
-  async function askAI(npcId, history, vocab) {
+  // Gửi lời thoại tới máy chủ AI. Chỉ gồm mã nhiệm vụ, số thứ tự mục tiêu đã đạt, mã cuộc trò chuyện ngẫu nhiên và lời thoại:
+  // không có mã lớp, không có biệt danh. null khi không có máy chủ, mất mạng hoặc máy chủ báo lỗi
+  async function askAI(q, history, goalsDone, convId) {
     if (!AI_CHAT.endpoint) return null;
     try {
       const res = await fetch(AI_CHAT.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ npc: npcId, vocab, messages: history.slice(-10) }),
-        signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined,
+        body: JSON.stringify({ mission: q.id, goalsDone, conv: convId, messages: history }),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
       });
       if (!res.ok) return null;
       const data = await res.json();
-      return typeof data.reply === 'string' && data.reply.trim() ? data.reply.trim() : null;
+      if (data && data.blocked === true) return { blocked: true };
+      return data && typeof data.reply === 'string' && data.reply.trim() ? { reply: data.reply.trim() } : null;
     } catch (e) {
       return null;
     }
   }
 
-  function openFreeChat(q) {
-    C.stopListening();
-    C.stopAudio();
-    const npc = charOf(q.npc);
-    const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
-    const words = vocab.map((id) => LEX[id].word);
-    const maxTurns = AI_CHAT.max_turns || 8;
-    const opener = CHAT_OPENERS[q.npc] || 'Thanks for your help today! What should I do next in Hoi An?';
-    const history = [{ role: 'assistant', content: opener }];
-    const used = new Set();
-    let turns = 0;
-    let busy = false;
-    let fallbackIdx = 0;
-    if (quest) quest.chat = true;
-
-    const log = el('div', { class: 'chat-log', 'aria-live': 'polite' });
-    const counter = el('span', { class: 'chat-count' });
-    const usedLine = el('p', { class: 'muted chat-used' });
-    const area = answerBox(L('Nói hoặc gõ câu tiếng Anh của bạn…', 'Say or type your English sentence…'));
-    const sendBtn = el('button', { class: 'btn-action btn-primary', type: 'button', disabled: true }, L('Gửi ➔', 'Send ➔'));
-    const mic = C.canListen ? el('button', { class: 'mic small', type: 'button' }, L('🎙️ Nói', '🎙️ Speak')) : null;
-    const status = el('p', { class: 'muted chat-status' });
-
-    const paint = () => {
-      counter.textContent = L(` · lượt ${turns}/${maxTurns}`, ` · turn ${turns}/${maxTurns}`);
-      usedLine.textContent = vocab.length ? L(`Từ của nhiệm vụ bạn đã dùng: ${used.size}/${vocab.length}`, `Mission words you have used: ${used.size}/${vocab.length}`) : '';
+  function newConversation(q) {
+    const conv = {
+      id: randomId(), logId: null, startedAt: Date.now(),
+      history: [{ role: 'assistant', content: q.opener }], source: 'opener',
+      goalsDone: [], lastFallback: '', xp: 0, closing: null,
     };
-    const bubble = (who, text, tag) => {
-      const b = el('div', { class: `chat-msg ${who}` }, el('p', {}, ...(who === 'npc' ? tokenize(text) : [text])), tag ? el('small', {}, tag) : null);
-      log.append(b);
-      log.scrollTop = log.scrollHeight;
-      return b;
-    };
-    const finish = () => {
-      area.disabled = true;
-      sendBtn.disabled = true;
-      if (mic) mic.disabled = true;
-      status.textContent = L(`Bạn đã trò chuyện ${maxTurns} lượt với ${tx(npc, 'name')}. Hay lắm! Nhấn "Trò chuyện lại" để bắt đầu cuộc mới.`,
-        `You had ${maxTurns} turns with ${tx(npc, 'name')}. Well done! Tap "Chat again" to start a new conversation.`);
-    };
+    d().questRun[q.id] = { conv };
+    save();
+    return conv;
+  }
 
-    async function send(raw) {
-      const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-      if (!text || busy || turns >= maxTurns) return;
-      busy = true;
-      sendBtn.disabled = true;
-      area.value = '';
-      C.stopAudio();
-      bubble('me', text);
-      history.push({ role: 'user', content: text });
-      C.scoreKeywords(text, words).hits.forEach((hit, i) => { if (hit) used.add(vocab[i]); });
-      turns += 1;
-      d().stats.freeChat = (d().stats.freeChat || 0) + 1;
+  // Nhật ký của cuộc trò chuyện: lấy lại theo mã nhật ký (khi làm tiếp), hoặc tạo mới
+  function conversationLog(q, conv) {
+    const found = conv.logId && store.logs(store.code).find((l) => l.id === conv.logId);
+    if (found) return found;
+    const log = S.newLog({ code: store.code, questId: q.id, unit: q.unit, startedAt: conv.startedAt, ua: navigator.userAgent, canListen: C.canListen });
+    conv.logId = log.id;
+    save();
+    return log;
+  }
+
+  function beginConversation(conv, fresh) {
+    quest.conv = conv;
+    quest.log = conversationLog(quest.q, conv);
+    renderConversation();
+    if (fresh) {
+      d().stats.linesSeen += 1;
       save();
-      paint();
-      const typing = bubble('npc typing', '…');
-      let reply = await askAI(q.npc, history, words);
-      typing.remove();
-      let tag = null;
-      if (!reply) {
-        reply = CHAT_FALLBACK[fallbackIdx++ % CHAT_FALLBACK.length];
-        tag = L('(câu soạn sẵn: chưa gọi được AI)', '(prepared line: AI unavailable)');
-      }
-      history.push({ role: 'assistant', content: reply });
-      bubble('npc', reply, tag);
-      if (d().soundOn) C.speak(reply, voiceOf(npc));
-      busy = false;
-      if (turns >= maxTurns) finish();
-      else area.focus();
+      if (d().soundOn) C.speak(conv.history[0].content, voiceOf(charOf(quest.q.npc)));
     }
+  }
 
-    area.addEventListener('input', () => { sendBtn.disabled = busy || !area.value.trim(); });
-    area.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        send(area.value);
+  function startOverConversation() {
+    const run = d().questRun[quest.q.id];
+    const old = run && run.conv;
+    if (old && old.logId) {
+      const log = store.logs(store.code).find((l) => l.id === old.logId);
+      if (log) {
+        log.endedAt = Date.now(); // để dở: finished vẫn là false
+        store.saveLog(log);
+      }
+    }
+    beginConversation(newConversation(quest.q), true);
+  }
+
+  function renderMissionBrief() {
+    const { q } = quest;
+    const npc = charOf(q.npc);
+    const max = maxTurns();
+    const run = d().questRun[q.id];
+    const conv = run && run.conv;
+    const done = conv ? userTurns(conv) : 0;
+    const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
+    const start = el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => beginConversation(newConversation(q), true) }, 'Start ➔');
+    dialog(portraitOf(q.npc), tx(npc, 'name'), tx(npc, 'role'),
+      el('h3', { class: 'dlg-title' }, `${q.icon} ${q.title_en}`),
+      q.card ? el('img', { class: 'scene-card', src: q.card, alt: '' }) : null,
+      el('p', { class: 'dialogue-text' }, q.mission_en),
+      el('p', { class: 'prep-title' }, '🎯 Try to talk about:'),
+      el('ul', { class: 'objectives' }, q.goals.map((g) => el('li', {}, g.text))),
+      vocab.length ? el('p', { class: 'prep-title' }, '📌 Key words (tap a word to see it and hear it):') : null,
+      vocab.length ? el('div', { class: 'chips' }, vocab.map((id) => wordButton(id, LEX[id].word))) : null,
+      el('p', { class: 'muted' }, `You have ${max} turns. Speak with ● Record or type your answer. The goals are a guide: the mission ends after ${max} turns.`),
+      quest.replay ? el('p', { class: 'notice' }, 'You have completed this mission. You can talk again for practice (no extra rewards).') : null,
+      done ? el('p', { class: 'notice' }, done >= max ? `📌 You finished all ${max} turns.` : `📌 You stopped at turn ${done + 1}/${max}.`) : null,
+      el('div', { class: 'action-bar' },
+        el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, 'Later'),
+        done
+          ? [el('button', { class: 'btn-action', type: 'button', onclick: startOverConversation }, '↺ Start over'),
+            el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => beginConversation(conv, false) },
+              done >= max ? 'Back to the conversation ➔' : `Continue from turn ${done + 1} ➔`)]
+          : start));
+  }
+
+  function newAttempt() {
+    return {
+      state: C.canListen && !preferTyping ? 'idle' : 'typing',
+      note: C.canListen ? '' : L(...MIC_ERRORS.unsupported),
+      transcript: '', asr: [], attempts: [], audioUrl: null,
+      draft: '', suggestion: null, showSuggestions: false,
+      lookups: new Set(), translated: false, shownAt: Date.now(),
+    };
+  }
+
+  function renderConversation() {
+    const { q, conv } = quest;
+    const npc = charOf(q.npc);
+    const max = maxTurns();
+    const done = userTurns(conv);
+    const waiting = conv.history[conv.history.length - 1].role === 'user';
+    const finished = done >= max && !waiting;
+    const vocab = (q.target_vocabulary || []).filter((id) => LEX[id]);
+
+    const chat = el('div', { class: 'chat-log', 'aria-live': 'polite' });
+    conv.history.forEach((m) => {
+      if (m.role === 'assistant') {
+        chat.append(el('div', { class: 'chat-msg npc' },
+          el('p', { lang: 'en' }, ...tokenize(m.content)),
+          el('button', { class: 'link-btn replay', type: 'button', 'aria-label': 'Hear it again', onclick: () => C.speak(m.content, voiceOf(npc)) }, '🔊')));
+      } else {
+        chat.append(el('div', { class: 'chat-msg me' }, el('p', { lang: 'en' }, m.content)));
       }
     });
-    sendBtn.addEventListener('click', () => send(area.value));
-    if (mic) {
-      const setListening = (on) => {
-        mic.classList.toggle('listening', on);
-        mic.textContent = on ? L('⏹ Đang nghe…', '⏹ Listening…') : L('🎙️ Nói', '🎙️ Speak');
-      };
-      mic.addEventListener('click', () => {
-        if (busy) return;
-        if (C.isListening()) {
-          C.stopRecognizer();
-          return;
-        }
-        status.textContent = '';
-        C.startListening({
-          onState: setListening,
-          onText: (text) => { area.value = text; },
-          onResult: (alts) => send(alts[0]),
-          onFail: (code) => {
-            status.textContent = code === 'no-speech'
-              ? L('Chưa nghe thấy giọng nói. Nhấn 🎙️ rồi nói lại, hoặc gõ câu.', 'No speech heard. Tap 🎙️ and try again, or type.')
-              : (MIC_ERRORS[code] ? L(...MIC_ERRORS[code]) : L(`Nhận dạng giọng nói gặp lỗi (${code}). Bạn hãy gõ câu.`, `Speech recognition error (${code}). Please type.`));
-          },
-        });
-      });
-    }
+    if (waiting) chat.append(el('div', { class: 'chat-msg npc typing' }, el('p', {}, '…')));
 
-    dialog(portraitOf(q.npc), tx(npc, 'name'), tx(npc, 'role'),
-      el('h3', { class: 'dlg-title' }, `💬 ${L('Trò chuyện tự do', 'Free chat')}`, el('small', {}, ` · ${questTitle(q)}`), el('small', {}, counter)),
-      el('p', { class: 'notice chat-note' }, L('🤖 Du khách trả lời bằng AI. Câu bạn nói được gửi tới AI để trả lời, nên đừng nói tên thật, số điện thoại hay tên trường của bạn.',
-        '🤖 The visitor replies with AI. What you say is sent to the AI, so do not share your real name, phone number or school.')),
-      log,
-      vocab.length ? el('div', { class: 'chips' }, vocab.map((id) => wordButton(id, LEX[id].word))) : null,
-      usedLine,
-      area,
-      status,
-      el('div', { class: 'action-bar' },
-        el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, L('Xong', 'Done')),
-        el('button', { class: 'btn-action', type: 'button', onclick: () => openFreeChat(q) }, L('↺ Trò chuyện lại', '↺ Chat again')),
-        mic, sendBtn));
-    bubble('npc', opener);
-    paint();
-    if (d().soundOn) C.speak(opener, voiceOf(npc));
+    const goals = el('ul', { class: 'goal-list', 'aria-label': 'Goals' }, q.goals.map((g, i) => {
+      const met = conv.goalsDone.includes(i);
+      return el('li', { class: met ? 'met' : '' }, met ? '✓ ' : '☐ ', g.text);
+    }));
+    const panel = el('div', { class: 'talk-panel' });
+
+    dialog(portraitOf(q.npc), tx(npc, 'name'), `${q.title_en} · turn ${Math.min(done + 1, max)}/${max}`,
+      AI_CHAT.endpoint ? el('p', { class: 'notice chat-note' }, '🤖 The visitor answers with AI. Do not share your real name, phone number or school.') : null,
+      goals,
+      chat,
+      panel,
+      vocab.length ? el('div', { class: 'chips talk-words' }, el('span', { class: 'muted' }, 'Key words:'), vocab.map((id) => wordButton(id, LEX[id].word))) : null);
+    chat.scrollTop = chat.scrollHeight;
+
+    quest.att = null;
+    if (finished) {
+      panel.replaceChildren(
+        el('p', { class: 'notice' }, `🎉 You finished all ${max} turns with ${tx(npc, 'name')}. Well done!`),
+        el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: finishConversation }, 'Finish 🎉')));
+    } else if (waiting) {
+      panel.replaceChildren(el('p', { class: 'muted' }, `${tx(npc, 'name')} is thinking…`));
+      fetchReply();
+    } else {
+      quest.att = newAttempt();
+      paintInput(panel);
+    }
+  }
+
+  // Ô trả lời: Ghi âm → Dừng → câu máy nghe được → Nghe lại / Nói lại / Gửi; hoặc Gõ; hoặc Câu gợi ý
+  function paintInput(panel) {
+    const { q, conv } = quest;
+    const att = quest.att;
+    const repaint = () => { if (quest && quest.att === att) paintInput(panel); };
+    const btn = (cls, label, onclick, extra = {}) => el('button', { class: `btn-action ${cls}`, type: 'button', onclick, ...extra }, label);
+
+    const record = () => {
+      if (att.transcript) att.attempts.push(att.transcript);
+      C.dropAudio(att.audioUrl);
+      Object.assign(att, { audioUrl: null, transcript: '', asr: [], note: '', state: 'listening' });
+      repaint();
+      C.startListening({
+        keepAudio: true,
+        onState: () => {},
+        onText: (text) => {
+          const live = panel.querySelector('.transcript');
+          if (live) live.textContent = `“${text}”`;
+        },
+        onResult: (alts) => {
+          if (!quest || quest.att !== att) return;
+          Object.assign(att, { transcript: alts[0], asr: [...alts], state: 'heard' });
+          repaint();
+        },
+        onAudio: (url) => {
+          if (!quest || quest.att !== att || att.state !== 'heard' || att.audioUrl) {
+            C.dropAudio(url);
+            return;
+          }
+          att.audioUrl = url;
+          repaint();
+        },
+        onFail: (code) => {
+          if (!quest || quest.att !== att) return;
+          if (code === 'no-speech') {
+            Object.assign(att, { state: att.draft ? 'typing' : 'idle', note: 'No speech heard. Tap ● Record and try again, or type your answer.' });
+          } else {
+            preferTyping = true;
+            Object.assign(att, { state: 'typing', note: MIC_ERRORS[code] ? L(...MIC_ERRORS[code]) : `Speech recognition error (${code}). Type your answer below.` });
+          }
+          repaint();
+        },
+      });
+    };
+    const typeInstead = () => {
+      C.stopListening();
+      Object.assign(att, { state: 'typing', note: '' });
+      repaint();
+      const area = panel.querySelector('textarea');
+      if (area) area.focus();
+    };
+    const toggleSuggestions = () => {
+      att.showSuggestions = !att.showSuggestions;
+      repaint();
+    };
+
+    const parts = [];
+    if (att.note) parts.push(el('p', { class: 'notice' }, att.note));
+    if (att.state === 'idle') {
+      parts.push(el('button', { class: 'mic', type: 'button', onclick: record }, '● Record'));
+    } else if (att.state === 'listening') {
+      parts.push(el('button', { class: 'mic listening', type: 'button', onclick: () => C.stopRecognizer() }, '■ Stop'),
+        el('p', { class: 'transcript interim', 'aria-live': 'polite' }, 'Listening…'));
+    } else if (att.state === 'heard') {
+      parts.push(el('p', { class: 'transcript' }, 'I heard: ', el('b', { lang: 'en' }, `“${att.transcript}”`)),
+        el('div', { class: 'action-bar start' },
+          att.audioUrl ? btn('small', '▶ Play my voice', () => C.playRecording(att.audioUrl)) : null,
+          btn('small', '↺ Say it again', record),
+          btn('btn-primary', 'Send ➔', () => sendTurn(att.transcript, att.suggestion ? 'suggestion-voice' : 'voice'))));
+    } else {
+      const area = answerBox('Type your answer in English…');
+      area.value = att.draft;
+      const send = btn('btn-primary', 'Send ➔', () => sendTurn(area.value, att.suggestion && sameText(area.value, att.suggestion) ? 'suggestion' : 'typed'), { disabled: !att.draft.trim() });
+      area.addEventListener('input', () => {
+        att.draft = area.value;
+        send.disabled = !area.value.trim();
+      });
+      area.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!send.disabled) send.click();
+        }
+      });
+      parts.push(area, el('div', { class: 'action-bar start' },
+        C.canListen ? btn('small', att.suggestion ? '● Read it aloud' : '● Record', record) : null,
+        send));
+    }
+    if (att.state !== 'listening') {
+      parts.push(el('div', { class: 'dlg-tools' },
+        att.state !== 'typing' ? btn('small', '⌨️ Type', typeInstead) : null,
+        btn('small', att.showSuggestions ? '💡 Hide suggestions' : '💡 Suggestions', toggleSuggestions, { 'aria-expanded': String(att.showSuggestions) })));
+    }
+    if (att.showSuggestions && att.state !== 'listening') {
+      const open = q.goals.findIndex((_, i) => !conv.goalsDone.includes(i));
+      const goal = q.goals[open >= 0 ? open : q.goals.length - 1];
+      parts.push(el('div', { class: 'suggestions' },
+        el('p', { class: 'muted' }, `For “${goal.text}”: tap a sentence, then read it aloud or send it.`),
+        goal.suggestions.map((s) => el('button', {
+          class: 'suggestion', type: 'button', lang: 'en',
+          onclick: () => {
+            C.stopListening();
+            Object.assign(att, { suggestion: s, draft: s, state: 'typing', showSuggestions: false, note: C.canListen ? 'Tap ● Read it aloud and say the sentence, or send it as it is.' : '' });
+            repaint();
+          },
+        }, s))));
+    }
+    panel.replaceChildren(...parts);
+  }
+
+  function sendTurn(raw, mode) {
+    const { q, conv } = quest;
+    const att = quest.att;
+    const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!text || !att || pendingReplies.has(conv.id)) return;
+    C.stopListening();
+    C.dropAudio(att.audioUrl);
+    att.audioUrl = null;
+    const voice = mode === 'voice' || mode === 'suggestion-voice';
+    const goalsHit = S.goalHits(text, q.goals, C.scoreKeywords);
+    const fresh = goalsHit.filter((g) => !conv.goalsDone.includes(g));
+    conv.goalsDone = [...new Set([...conv.goalsDone, ...goalsHit])].sort((a, b) => a - b);
+    const attempts = [...att.attempts];
+    if (!voice && att.transcript) attempts.push(att.transcript); // câu đã nói rồi bỏ để gõ
+    S.addTurn(quest.log, {
+      tourist: lastTourist(conv).content, touristSource: conv.source, student: text, mode,
+      asr: voice ? att.asr : [], attempts, seconds: Math.round((Date.now() - att.shownAt) / 1000),
+      lookups: [...att.lookups], translated: att.translated, goalsHit,
+    });
+    store.saveLog(quest.log);
+    conv.history.push({ role: 'user', content: text });
+    const s = d().stats;
+    if (voice) s.voice += 1;
+    if (mode === 'typed') s.typed += 1;
+    if (mode === 'suggestion' || mode === 'suggestion-voice') s.suggestion = (s.suggestion || 0) + 1;
+    fresh.forEach((g) => toast(`🎯 Goal reached: ${q.goals[g].text}`));
+    if (!quest.replay && fresh.length) {
+      conv.xp += GOAL_XP * fresh.length;
+      d().xp += GOAL_XP * fresh.length;
+      renderHud();
+    }
+    save();
+    renderConversation();
+  }
+
+  async function fetchReply() {
+    const current = quest;
+    const { q, conv, log } = current;
+    if (pendingReplies.has(conv.id)) return;
+    pendingReplies.add(conv.id);
+    const isLast = userTurns(conv) >= maxTurns();
+    const res = await askAI(q, conv.history.slice(), conv.goalsDone.slice(), conv.id);
+    pendingReplies.delete(conv.id);
+    let reply;
+    let source;
+    if (res && res.reply) {
+      reply = res.reply;
+      source = 'ai';
+    } else {
+      source = res && res.blocked ? 'blocked' : 'fallback';
+      reply = isLast ? CLOSING_LINE : S.nextFallback(q.fallbacks, conv.goalsDone, conv.lastFallback);
+      if (!isLast) conv.lastFallback = reply;
+    }
+    conv.history.push({ role: 'assistant', content: reply });
+    conv.source = source;
+    if (isLast) {
+      conv.closing = { tourist: reply, touristSource: source };
+      const target = quest && quest.conv === conv ? quest.log : log;
+      target.closing = conv.closing;
+      store.saveLog(target);
+    }
+    d().stats.linesSeen += 1;
+    save();
+    // Khung thoại đã đóng thì câu trả lời vẫn nằm trong cuộc trò chuyện đã lưu, mở lại là thấy
+    if (!quest || quest.conv !== conv) return;
+    renderConversation();
+    if (d().soundOn) C.speak(reply, voiceOf(charOf(q.npc)));
+  }
+
+  function finishConversation() {
+    const { log } = quest;
+    if (quest.conv.closing) log.closing = quest.conv.closing;
+    S.finishLog(log, Date.now());
+    store.saveLog(log);
+    const sum = S.summarize(log);
+    quest.voice = sum.voice;
+    quest.typed = sum.typed;
+    quest.firstTry = 0;
+    quest.xp = quest.conv.xp;
+    finishQuest();
   }
 
   /* Kết thúc nhiệm vụ */
@@ -1111,7 +1320,7 @@
     }
     recordDone(q, rec);
     if (quest.voice + quest.typed) items.push(el('li', {}, L(`🎙️ Nói: ${quest.voice} lượt · ⌨️ Gõ thay: ${quest.typed} lượt`, `🎙️ Spoken: ${quest.voice} · ⌨️ Typed: ${quest.typed}`)));
-    items.push(el('li', {}, L(`🎯 Đúng ngay lần đầu: ${quest.firstTry}/${q.turns.length} lượt`, `🎯 Right on the first try: ${quest.firstTry}/${q.turns.length} turns`)));
+    if (q.turns) items.push(el('li', {}, L(`🎯 Đúng ngay lần đầu: ${quest.firstTry}/${q.turns.length} lượt`, `🎯 Right on the first try: ${quest.firstTry}/${q.turns.length} turns`)));
     const nowDone = questsDone();
     DATA.bosses.forEach((b) => {
       if (doneBefore < b.unlock_quests && nowDone >= b.unlock_quests) items.push(el('li', {}, L(`⚔️ Mở khoá Boss: ${b.name}. Tới Hội An Quán để khiêu chiến!`, `⚔️ Boss unlocked: ${b.name}. Challenge it at the Hoi An Assembly Hall!`)));
@@ -1133,7 +1342,6 @@
       next ? el('p', { class: 'muted' }, `${L('Nhiệm vụ tiếp theo', 'Next mission')}: ${next.icon} ${questTitle(next)} (${zoneLabel(next.zone)})`) : null,
       el('div', { class: 'action-bar' },
         outfit ? el('button', { class: 'btn-action', type: 'button', onclick: () => { wear(outfit.id); toast(`${L('👘 Đang mặc', '👘 Wearing')}: ${outfitName(outfit)}`); closeQuest(); } }, `${L('Mặc', 'Wear')} ${outfitName(outfit)}`) : null,
-        AI_CHAT.endpoint && !isSide(q) && charOf(q.npc) ? el('button', { class: 'btn-action', type: 'button', onclick: () => openFreeChat(q) }, L(`💬 Trò chuyện với ${tx(charOf(q.npc), 'name')}`, `💬 Chat with ${tx(charOf(q.npc), 'name')}`)) : null,
         el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeQuest(); if (allDone) guideToCeremony(); } }, allDone ? L('🌙 Lên Đêm hội ➔', '🌙 Go to the Heritage Night ➔') : L('Đóng', 'Close'))));
   }
 
@@ -1173,7 +1381,7 @@
       voice: (rec.voice || 0) + quest.voice,
       typed: (rec.typed || 0) + quest.typed,
       firstTry: Math.max(rec.firstTry || 0, quest.firstTry),
-      turns: q.turns.length,
+      turns: q.turns ? q.turns.length : maxTurns(),
     };
     delete d().questRun[q.id];
   }

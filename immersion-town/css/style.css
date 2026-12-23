@@ -1192,6 +1192,98 @@ button:disabled {
   50% { opacity: 0.35; }
 }
 
+/* Nhiệm vụ trò chuyện: mục tiêu, nút nghe lại, ô trả lời, câu gợi ý */
+.scene-card {
+  display: block;
+  width: 100%;
+  max-height: 150px;
+  object-fit: cover;
+  margin: 0 0 8px;
+  border: 2px solid var(--ink-black);
+  border-radius: 8px;
+}
+
+.goal-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0;
+  padding: 0;
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+.goal-list li {
+  padding: 2px 8px;
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--stone-grey);
+  border-radius: 999px;
+}
+
+.goal-list li.met {
+  font-weight: 700;
+  color: #FFF8E7;
+  background: var(--green-indigo, #1B4D3E);
+  border-color: var(--ink-black);
+}
+
+.chat-msg.npc {
+  position: relative;
+  padding-right: 34px;
+}
+
+.chat-msg .replay {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+.chat-log {
+  max-height: 220px;
+}
+
+.talk-panel {
+  display: grid;
+  gap: 6px;
+}
+
+.talk-panel .action-bar,
+.talk-panel .dlg-tools {
+  margin: 0;
+}
+
+.suggestions {
+  display: grid;
+  gap: 6px;
+}
+
+.suggestions p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.suggestion {
+  padding: 6px 10px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: #fffaf0;
+  border: 2px solid var(--ink-black);
+  border-radius: 8px;
+}
+
+.suggestion:hover,
+.suggestion:focus-visible {
+  background: #f3dfa6;
+}
+
+.talk-words {
+  align-items: center;
+  margin-top: 6px;
+}
+
 .chat-note,
 .chat-used,
 .chat-status {

@@ -32,7 +32,8 @@ function stubElement() {
 /**
  * Run browser scripts (paths relative to immersion-town/) in one vm context.
  * @param {string[]} files
- * @param {{storage?: Map<string,string>, session?: Map<string,string>, search?: string}} [opts]
+ * @param {{storage?: Map<string,string>, session?: Map<string,string>, search?: string, globals?: object}} [opts]
+ *   globals: extra or replacement window properties (e.g. fake SpeechRecognition, MediaRecorder)
  * @returns {{IT: any, storage: Map<string,string>, session: Map<string,string>, window: any}}
  */
 export function loadBrowserScripts(files, opts = {}) {
@@ -56,6 +57,7 @@ export function loadBrowserScripts(files, opts = {}) {
     Blob: globalThis.Blob,
     console,
   };
+  Object.assign(window, opts.globals || {});
   window.window = window;
   window.self = window;
   window.globalThis = window;

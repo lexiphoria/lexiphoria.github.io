@@ -125,3 +125,34 @@ test('logToHtml escapes and embeds JSON', () => {
   assert.equal(back[0].turns[0].student, '<b>x</b></script>');
   assert.equal(S.logFileName(log), '10A1-07_U6_2027-02-17.html');
 });
+
+test('nextFallback never repeats the last line, even after every goal is met', () => {
+  const fb = ['A?', 'B?', 'C?', 'D?', 'Bye!'];
+  assert.equal(S.nextFallback(fb, [0, 1, 2, 3], 'Bye!'), 'A?');
+  assert.equal(S.nextFallback(fb, [0, 1, 2, 3], 'A?'), 'Bye!');
+  assert.equal(S.nextFallback(fb, [0, 1, 2], 'Bye!'), 'D?');
+  let last = '';
+  for (let i = 0; i < 6; i++) {
+    const next = S.nextFallback(fb, [0, 1, 2, 3], last);
+    assert.notEqual(next, last);
+    last = next;
+  }
+});
+
+test('logToHtml shows the closing line after the last turn', () => {
+  const log = S.newLog({ code: '10A1-07', questId: 'q_u6', unit: 6, startedAt: 1, ua: 'x', canListen: false });
+  S.addTurn(log, turn('typed'));
+  log.closing = { tourist: 'Thank you & goodbye!', touristSource: 'fallback' };
+  const html = S.logToHtml([log]);
+  assert.match(html, /Closing line/);
+  assert.ok(html.includes('Thank you &amp; goodbye!'));
+  assert.doesNotMatch(S.logToHtml([S.newLog({ code: 'A1', questId: 'q_u6', unit: 6, startedAt: 1 })]), /Closing line/);
+});
+
+test('goalHits honours an optional per-goal need', () => {
+  const goals = [{ keywords: ['help|helps', 'children|heritage'], need: 2 }, { keywords: ['volunteer', 'young people'] }];
+  const hit = (t) => plain(S.goalHits(t, goals, IT.core.scoreKeywords));
+  assert.deepEqual(hit('It helps'), []);
+  assert.deepEqual(hit('UNICEF helps children'), [0]);
+  assert.deepEqual(hit('Young people can volunteer to help'), [1]);
+});

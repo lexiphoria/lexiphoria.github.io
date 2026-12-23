@@ -409,6 +409,24 @@
     });
   }
 
+  // Nghe lại giọng của em (URL blob tạm, chỉ nằm trong bộ nhớ trình duyệt)
+  function playRecording(url) {
+    stopAudio();
+    if (!url) return;
+    try {
+      const audio = new Audio(url);
+      currentAudio = audio;
+      audio.play().catch(() => { /* bỏ qua */ });
+    } catch (e) { /* bỏ qua */ }
+  }
+
+  // Xoá bản ghi tạm ngay khi em gửi câu hoặc nói lại: game không giữ âm thanh
+  function dropAudio(url) {
+    if (!url) return;
+    if (currentAudio && currentAudio.src === url) stopAudio();
+    try { URL.revokeObjectURL(url); } catch (e) { /* bỏ qua */ }
+  }
+
   function sfx(name) {
     if (!store.data.soundOn) return;
     try {
@@ -426,7 +444,52 @@
   const canListen = Boolean(SpeechRec) && window.isSecureContext;
   let recognizer = null;
 
-  function startListening({ onText, onResult, onFail, onState }) {
+  /* Ghi âm song song với nhận dạng để em nghe lại giọng mình (keepAudio). Âm thanh chỉ nằm trong bộ nhớ
+     trình duyệt dưới dạng URL blob; không tải lên, không lưu. Máy nào không mở được micro lần hai hay không có
+     MediaRecorder thì lặng lẽ bỏ qua: onAudio không được gọi và game không hiện nút Nghe lại. */
+  function startRecorder(onAudio) {
+    const md = navigator.mediaDevices;
+    if (!window.MediaRecorder || !md || typeof md.getUserMedia !== 'function') return null;
+    const st = { stream: null, recorder: null, ended: false, keep: false, chunks: [] };
+    const release = () => {
+      if (!st.stream) return;
+      try { st.stream.getTracks().forEach((t) => t.stop()); } catch (e) { /* bỏ qua */ }
+      st.stream = null;
+    };
+    try {
+      md.getUserMedia({ audio: true }).then((stream) => {
+        st.stream = stream;
+        if (st.ended) return release();
+        const r = new MediaRecorder(stream);
+        r.ondataavailable = (e) => { if (e.data && e.data.size) st.chunks.push(e.data); };
+        r.onstop = () => {
+          release();
+          if (!st.keep || !st.chunks.length) return;
+          try {
+            onAudio(URL.createObjectURL(new Blob(st.chunks, { type: r.mimeType || 'audio/webm' })));
+          } catch (e) { /* bỏ qua */ }
+        };
+        r.start();
+        st.recorder = r;
+      }).catch(() => { st.ended = true; });
+    } catch (e) {
+      return null;
+    }
+    return {
+      finish(keep) {
+        if (st.ended) return;
+        st.ended = true;
+        st.keep = keep;
+        if (st.recorder && st.recorder.state !== 'inactive') {
+          try { st.recorder.stop(); } catch (e) { release(); }
+        } else {
+          release();
+        }
+      },
+    };
+  }
+
+  function startListening({ onText, onResult, onFail, onState, keepAudio = false, onAudio = () => {} }) {
     stopAudio();
     let rec;
     try {
@@ -453,9 +516,12 @@
       onText(alts[0], !last.isFinal);
     };
     rec.onerror = (e) => { error = e.error || 'unknown'; };
+    let recording = null;
     rec.onend = () => {
       if (recognizer && recognizer.rec === rec) recognizer = null;
       onState(false);
+      const heard = !aborted && Boolean(finals || (interim && !(error && error !== 'no-speech' && error !== 'aborted')));
+      if (recording) recording.finish(heard);
       if (aborted) return;
       if (finals) return onResult(finals);
       if (error && error !== 'no-speech' && error !== 'aborted') return onFail(error);
@@ -469,7 +535,9 @@
     } catch (e) {
       recognizer = null;
       onFail('unsupported');
+      return;
     }
+    if (keepAudio) recording = startRecorder(onAudio);
   }
 
   function stopListening() {
@@ -496,6 +564,8 @@
     canListen,
     startListening,
     stopListening,
+    playRecording,
+    dropAudio,
     isListening: () => Boolean(recognizer),
     stopRecognizer: () => recognizer && recognizer.stop(),
   };

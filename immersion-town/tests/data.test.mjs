@@ -129,3 +129,25 @@ test('exactly one active npc object per tourist before any quest and after all',
   const takashi = all.filter((o) => o.name === 'takashi' && active(o, []));
   assert.equal(takashi[0].map, 'river');
 });
+
+test('goal matching on typical answers: no ticks from overlapping words', async () => {
+  const { loadBrowserScripts } = await import('./harness.mjs');
+  const { IT } = loadBrowserScripts(['js/core.js', 'js/study.js']);
+  const quest = (id) => DATA.quests.find((q) => q.id === id);
+  const hits = (id, text) => JSON.parse(JSON.stringify(IT.study.goalHits(text, quest(id).goals, IT.core.scoreKeywords)));
+  for (const q of DATA.quests) {
+    for (const g of q.goals) if (g.need != null) assert.ok(Number.isInteger(g.need) && g.need >= 1 && g.need <= g.keywords.length, `${q.id} need`);
+  }
+  assert.deepEqual(hits('q_u7', 'Hoi An became a World Heritage Site in 1999.'), [0]);
+  assert.deepEqual(hits('q_u7', 'Young people can volunteer to help.'), [3]);
+  assert.ok(hits('q_u7', 'UNICEF helps children in Viet Nam.').includes(2));
+  assert.ok(hits('q_u7', 'UNESCO helps protect our heritage.').includes(2));
+  assert.deepEqual(hits('q_u10', 'You should visit the Cam Thanh coconut forest.'), [0]);
+  assert.deepEqual(hits('q_u10', 'I do not know.'), []);
+  assert.ok(hits('q_u10', 'Tourists should not litter on the beach.').includes(2));
+  assert.ok(hits('q_u10', 'It is eco-friendly because there is a lot of nature.').includes(1));
+  // Every prepared suggestion still reaches its own goal
+  for (const q of DATA.quests) {
+    q.goals.forEach((g, i) => g.suggestions.forEach((s) => assert.ok(hits(q.id, s).includes(i), `${q.id} goal ${i + 1}: ${s}`)));
+  }
+});

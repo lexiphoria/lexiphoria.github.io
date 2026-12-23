@@ -111,7 +111,7 @@
           ],
           "suggestions": [
             "Boys and girls in Viet Nam have the same chance to go to school.",
-            "In my class, there are more girls than boys.",
+            "At my school, girls and boys study the same subjects.",
             "Girls can study at university and become leaders."
           ]
         },
@@ -193,6 +193,7 @@
         },
         {
           "text": "Explain how one organisation helps Viet Nam",
+          "need": 2,
           "keywords": [
             "help|helps|helped|support|supports|supported",
             "children|health|education|trade|economy|culture|heritage|poor"
@@ -212,7 +213,7 @@
           "suggestions": [
             "Young people can volunteer to keep Hoi An clean.",
             "Students can join clubs and campaigns to help the community.",
-            "We can tell tourists about our heritage in English."
+            "Students can tell tourists about our heritage in English."
           ]
         }
       ],
@@ -381,7 +382,7 @@
           "keywords": [
             "electric vehicle|electric vehicles|electric car|electric cars|electric shuttle|electric scooter|ev|buggy",
             "walking street|pedestrian|bicycle|bicycles|bike|bikes|cycling",
-            "no plastic|less plastic|green"
+            "no plastic|no to plastic|less plastic|green"
           ],
           "suggestions": [
             "Hoi An uses electric vehicles to reduce air pollution.",
@@ -446,7 +447,7 @@
           "text": "Explain why that place is eco-friendly",
           "keywords": [
             "eco friendly|environmentally friendly",
-            "nature|natural|protected|wildlife|forest|coral|plants",
+            "nature|natural|protected|wildlife|trees|coral|plants",
             "sustainable|organic|no plastic|without plastic"
           ],
           "suggestions": [
@@ -457,6 +458,7 @@
         },
         {
           "text": "Give rules for responsible tourists",
+          "need": 2,
           "keywords": [
             "should not|shouldnt|dont|do not|must not|mustnt",
             "litter|rubbish|trash|plastic|touch|feed|noise|quiet",
@@ -465,7 +467,7 @@
           "suggestions": [
             "You shouldn’t leave rubbish or use plastic bags.",
             "Don’t touch the coral or pick the flowers.",
-            "A responsible tourist respects nature and local people."
+            "Tourists should respect nature and not leave any rubbish."
           ]
         },
         {
@@ -477,7 +479,7 @@
           "suggestions": [
             "Ecotourism gives local people more jobs.",
             "Tourists buy food from farmers, so the local community earns money.",
-            "It helps people protect their village and culture."
+            "It helps local people protect their village and culture."
           ]
         }
       ],

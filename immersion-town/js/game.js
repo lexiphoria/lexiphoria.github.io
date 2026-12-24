@@ -1541,7 +1541,7 @@
   function openQuestLog() {
     reopenSheet = openQuestLog;
     openSheet(L('🎯 Nhiệm vụ Local Host', '🎯 Local Host Missions'),
-      el('p', { class: 'muted' }, `Talk in English with one visitor in each of the ${DATA.quests.length} missions. A mission opens when you finish the one before it. The visitor with a red "!" seal is waiting for you. Tap "Go" to show a red arrow that points the way.`),
+      el('p', { class: 'muted' }, `Talk in English with one visitor in each of the ${DATA.quests.length} missions. A mission opens when you finish the one before it. The visitor with a red "!" seal is waiting for you. Tap "Go" to go straight to the visitor.`),
       SESSION.buoi ? el('p', { class: 'notice' }, `Today: Mission ${SESSION.buoi}.${SESSION.buoi < DATA.quests.length ? ' Later missions open in later sessions.' : ''}`) : null,
       journeyRow(),
       el('div', { class: 'quest-list' }, DATA.quests.map(questCard)),
@@ -1550,15 +1550,13 @@
         : allMainDone() ? el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: () => { closeSheet(); guideToCeremony(); } }, L('🌙 Lên Đêm hội ➔', '🌙 Go to the Heritage Night ➔'))) : null);
   }
 
-  // Chưa xong: hiện mũi tên đỏ dẫn đường (người chơi tự đi qua các khu). Đã xong: dịch chuyển để chơi lại cho nhanh.
+  // Nút Go: dịch chuyển thẳng tới du khách và mở hộp thoại, vì mỗi buổi chỉ có 20 phút và tìm đường không phải
+  // việc cần đo. Mũi tên đỏ chỉ dùng khi không đặt được nhân vật cạnh du khách.
   function goToQuest(q) {
     if (questState(q) === 'locked') return;
     closeSheet();
+    if (engine.travelTo(q.npc)) return;
     const npc = charOf(q.npc);
-    if (isDone(q.id)) {
-      if (!engine.travelTo(q.npc)) toast(L('Không tìm thấy nhân vật.', 'Character not found.'));
-      return;
-    }
     engine.setGuide({ npc: q.npc, label: tx(npc, 'name') });
     toast(L(`🧭 Đi theo mũi tên đỏ để gặp ${tx(npc, 'name')}`, `🧭 Follow the red arrow to find ${tx(npc, 'name')}`));
   }

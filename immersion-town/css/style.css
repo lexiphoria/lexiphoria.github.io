@@ -2215,3 +2215,46 @@ button:disabled {
     transition: none !important;
   }
 }
+
+/* Hộp thoại Class Monitor: mỗi nhiệm vụ một dòng, đèn lồng ở đầu dòng sáng lên khi xong */
+.monitor-list {
+  list-style: none;
+  margin: 10px 0 8px;
+  padding: 0;
+}
+
+.monitor-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.monitor-list .ml-text {
+  flex: 1;
+}
+
+.monitor-list .jl {
+  font-size: 1.2rem;
+  flex: none;
+}
+
+.monitor-list li:not(.ceremony) .jl:not(.lit) {
+  filter: grayscale(1) opacity(0.4);
+}
+
+.monitor-list .jl.lit {
+  filter: drop-shadow(0 0 6px rgba(230, 180, 34, 0.9));
+}
+
+.monitor-list li.locked .ml-text {
+  opacity: 0.6;
+}
+
+.monitor-list .ml-mark {
+  flex: none;
+}
+
+.monitor-list li.ceremony {
+  font-weight: 700;
+}

@@ -34,7 +34,7 @@ test('five main quests in the global order with the right tourists', () => {
     assert.equal(q.unit, 6 + i);
     assert.equal(q.npc, NPC[q.id]);
     assert.ok(DATA.characters[q.npc], `character ${q.npc}`);
-    assert.match(q.title_en, new RegExp(`^Unit ${6 + i} · `));
+    assert.match(q.title_en, new RegExp(`^Mission ${i + 1} · `));
     assert.equal(q.turns, undefined, 'no scripted turns');
     for (const k of ['icon', 'zone', 'card', 'topic_en', 'mission_en', 'opener', 'rewards']) assert.ok(q[k], `${q.id}.${k}`);
   });

@@ -129,7 +129,7 @@
     const i = DATA.quests.indexOf(q);
     const why = S.lockReason(i, questStatesNow(), SESSION.buoi);
     if (why === 'session') return '🔒 Next session';
-    return why === 'order' ? `🔒 Unlocks after Unit ${DATA.quests[i - 1].unit}` : '';
+    return why === 'order' ? `🔒 Opens after Mission ${i}` : '';
   };
   // Biệt danh chỉ hiện trên màn hình của chính em; không vào nhật ký, tệp tải về hay yêu cầu gửi AI
   const playerName = () => d().nick || 'Local Host';
@@ -1541,8 +1541,8 @@
   function openQuestLog() {
     reopenSheet = openQuestLog;
     openSheet(L('🎯 Nhiệm vụ Local Host', '🎯 Local Host Missions'),
-      el('p', { class: 'muted' }, 'Talk in English with one visitor for each unit, Units 6 to 10. A mission opens when you finish the one before it. The visitor with a red "!" seal is waiting for you. Tap "Go" to show a red arrow that points the way.'),
-      SESSION.buoi ? el('p', { class: 'notice' }, `Today: Session ${SESSION.buoi}. Missions after ${DATA.quests[SESSION.buoi - 1].title_en.split(' · ')[0]} open in a later session.`) : null,
+      el('p', { class: 'muted' }, `Talk in English with one visitor in each of the ${DATA.quests.length} missions. A mission opens when you finish the one before it. The visitor with a red "!" seal is waiting for you. Tap "Go" to show a red arrow that points the way.`),
+      SESSION.buoi ? el('p', { class: 'notice' }, `Today: Mission ${SESSION.buoi}.${SESSION.buoi < DATA.quests.length ? ' Later missions open in later sessions.' : ''}`) : null,
       journeyRow(),
       el('div', { class: 'quest-list' }, DATA.quests.map(questCard)),
       d().ceremony
@@ -2076,8 +2076,8 @@
     $('#title-screen').replaceChildren(
       el('div', { class: 'title-card dongho-panel' },
         el('h1', { class: 'title-logo dongho-ink-text' }, 'Immersion Town'),
-        el('p', { class: 'title-sub' }, 'You are a Local Host in Hoi An. Talk with visitors from around the world in English: one mission for each unit, Units 6 to 10.'),
-        today ? el('p', { class: 'title-session' }, `Today: Session ${SESSION.buoi} · ${today.title_en}`) : null,
+        el('p', { class: 'title-sub' }, `You are a Local Host in Hoi An. Talk in English with visitors from around the world in ${DATA.quests.length} missions.`),
+        today ? el('p', { class: 'title-session' }, `Today: ${today.title_en}`) : null,
         el('label', { class: 'title-field' }, el('span', {}, 'Your class code'), code),
         el('label', { class: 'title-field' }, el('span', {}, 'Nickname'), nick, el('small', { class: 'muted' }, 'You don’t need to use your real name.')),
         error,
@@ -2181,7 +2181,7 @@
     const i = DATA.quests.indexOf(q);
     const line = S.lockReason(i, questStatesNow(), SESSION.buoi) === 'session'
       ? "Hi! Let's talk in your next session."
-      : `Hi! Let's talk after you finish Unit ${DATA.quests[i - 1].unit}.`;
+      : `Hi! Let's talk after you finish Mission ${i}.`;
     dialog(portraitOf(q.npc), tx(ch, 'name'), tx(ch, 'role'),
       el('p', { class: 'dialogue-text', lang: 'en' }, `“${line}”`),
       el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: closeQuest }, 'OK')));
@@ -2204,20 +2204,25 @@
     if (d().ceremony) {
       text = `“Congratulations, ${playerName()}, Hoi An's ${DATA.final_title}! Your certificate is in your Profile.”`;
     } else if (first) {
-      text = `“Hi ${playerName()}! I'm the class monitor and I'm running the Heritage Night. You are a Local Host: talk in English with ${n} visitors, one for each unit from Unit 6 to Unit 10. Each mission you finish lights one lantern on the Heritage Night gate. When all ${n} are lit, come to Assembly Hall Square for the ${DATA.final_title} award ceremony!”`;
+      text = `“Hi ${playerName()}! Welcome to the Heritage Night. Talk in English with ${n} visitors. Each mission you finish lights one lantern. Light all ${n}, then come to Assembly Hall Square for the award ceremony!”`;
     } else {
       text = `“You have lit ${done}/${n} lanterns. ${n - done} more mission${n - done === 1 ? '' : 's'} until the award ceremony!”`;
     }
     dialog(portraitOf('ambassador'), tx(ch, 'name'), first ? '✉️ Heritage Night invitation' : tx(ch, 'role'),
       el('p', { class: 'dialogue-text', lang: 'en' }, text),
-      journeyRow(),
-      d().ceremony ? null : el('ul', { class: 'objectives' }, DATA.quests.map((q) => {
-        const state = questState(q);
-        return el('li', {}, `${state === 'done' ? '✓' : '○'} ${q.icon} ${q.title_en} · ${tx(charOf(q.npc), 'name')} (${zoneLabel(q.zone)}) `,
-          state === 'open' ? el('button', { class: 'link-btn', type: 'button', onclick: () => { closeQuest(); goToQuest(q); } }, 'Go ➔')
-            : state === 'locked' ? el('small', { class: 'muted' }, lockText(q)) : null);
-      })),
-      d().ceremony ? null : el('p', { class: 'muted' }, '☕ Out of Trà Đá? Visit the iced-tea stall at Assembly Hall Square. ⚔️ The Hoi An Assembly Hall door leads to the Boss arena.'),
+      d().ceremony ? journeyRow() : el('ul', { class: 'monitor-list' },
+        // Mỗi nhiệm vụ một dòng: đèn lồng sáng khi xong, nút Go cho nhiệm vụ đang mở, 🔒 cho nhiệm vụ chưa mở
+        DATA.quests.map((q) => {
+          const state = questState(q);
+          return el('li', { class: state },
+            el('span', { class: 'jl' + (state === 'done' ? ' lit' : ''), 'aria-hidden': 'true' }, '🏮'),
+            el('span', { class: 'ml-text' }, `${q.title_en} · ${tx(charOf(q.npc), 'name')}`),
+            state === 'open' ? el('button', { class: 'link-btn', type: 'button', onclick: () => { closeQuest(); goToQuest(q); } }, 'Go ➔')
+              : state === 'locked' ? el('span', { class: 'ml-mark', title: lockText(q), 'aria-label': lockText(q) }, '🔒')
+                : el('span', { class: 'ml-mark', 'aria-label': 'Done' }, '✓'));
+        }),
+        el('li', { class: 'ceremony' }, el('span', { class: 'jl', 'aria-hidden': 'true' }, '🌙'), el('span', { class: 'ml-text' }, 'Award ceremony · Assembly Hall Square'))),
+      d().ceremony ? null : el('p', { class: 'muted' }, '☕ Need Trà Đá? Iced-tea stall, Assembly Hall Square.'),
       el('div', { class: 'action-bar' },
         el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, 'Close'),
         d().ceremony

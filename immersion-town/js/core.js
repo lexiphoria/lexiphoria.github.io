@@ -7,7 +7,7 @@
   const PROFILE_PREFIX = 'immersionTown.v6:';
   const LOGS_PREFIX = 'immersionTown.v6.logs:';
   const GUEST = 'GUEST';
-  const TEA_MAX = 5;      // Trà Đá Helper: số cốc tối đa
+  const TEA_MAX = 5;      // Trà đá (gợi ý): số ly tối đa
   const TEA_START = 3;
 
   /* ---------- Tiến độ ---------- */
@@ -197,7 +197,7 @@
     if (turns >= 5 && s.pokes < turns) traits.push(['🤝', L('Người kết nối', 'Connector'), L('Bạn tập trung trò chuyện và làm nhiệm vụ.', 'You focus on talking to people and completing missions.')]);
     if (s.linesSeen >= 4 && s.translations / s.linesSeen >= 0.5) {
       traits.push(['☕', L('Hay dùng máy dịch', 'Translator fan'), L('Bạn dịch hơn một nửa số câu thoại.', 'You translate more than half of the lines.')]);
-      tips.push(L('Thử chạm vào từng từ được tô sáng thay vì dịch cả câu: vừa tiết kiệm Trà Đá, vừa nhớ từ lâu hơn.', 'Try tapping single highlighted words instead of translating whole lines: it saves Trà Đá and helps you remember words longer.'));
+      tips.push(L('Thử chạm vào từng từ được tô sáng thay vì dịch cả câu: vừa tiết kiệm trà đá, vừa nhớ từ lâu hơn.', 'Try tapping single highlighted words instead of translating whole lines: it saves iced tea and helps you remember words longer.'));
     } else if (s.linesSeen >= 6 && s.translations / s.linesSeen < 0.15) {
       traits.push(['💪', L('Tự lực', 'Independent'), L('Bạn hiếm khi cần dịch cả câu.', 'You rarely need to translate whole lines.')]);
     }

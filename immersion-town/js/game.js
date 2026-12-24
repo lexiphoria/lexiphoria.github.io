@@ -1,4 +1,4 @@
-/* Immersion Town – giao diện Đông Hồ: khung thoại có chân dung, Poke & Prod, Trà Đá Helper, Booklets,
+/* Immersion Town – giao diện Đông Hồ: khung thoại có chân dung, Poke & Prod, trà đá (gợi ý), Booklets,
    sổ từ thích ứng, đấu Boss, hồ sơ và giấy chứng nhận Local Host. Nội dung lấy từ thư mục data/. */
 (() => {
   'use strict';
@@ -241,7 +241,7 @@
     $('#hud-xp').textContent = d().xp;
     const cups = $('#tea-cups');
     cups.replaceChildren(...Array.from({ length: store.TEA_MAX }, (_, i) => el('span', { class: 'cup' + (i < d().tea ? ' active' : '') }, '☕')));
-    cups.setAttribute('aria-label', L(`Trà Đá Helper: còn ${d().tea}/${store.TEA_MAX} cốc`, `Trà Đá Helper: ${d().tea}/${store.TEA_MAX} cups left`));
+    cups.setAttribute('aria-label', L(`Trà đá: còn ${d().tea}/${store.TEA_MAX} ly`, `Iced tea: ${d().tea}/${store.TEA_MAX} cups left`));
     $('#hud-booklets').textContent = `${bookletCount()}/${BOOKLETS.length}`;
     $('#hud-lanterns').textContent = DATA ? `${questsDone()}/${DATA.quests.length}` : '0/5';
     const sound = $('#btn-sound');
@@ -353,7 +353,7 @@
   function onCollect(item) {
     if (item.type === 'tea') {
       if (d().tea >= store.TEA_MAX) {
-        if (!item.warned) toast(L('☕ Trà Đá Helper đang đầy. Dùng bớt rồi quay lại nhặt nhé.', '☕ Your Trà Đá Helper is full. Use some, then come back for this one.'));
+        if (!item.warned) toast(L('☕ Các ly trà đá đã đầy. Dùng bớt rồi quay lại nhặt nhé.', '☕ Your cups are full. Use some, then come back for this one.'));
         item.warned = true;
         return;
       }
@@ -363,7 +363,7 @@
       if (!d().words['iced-tea']) store.seeWord('iced-tea');
       save();
       renderHud();
-      toast(L('☕ Nhặt được một ly trà đá (iced tea): +1 Trà Đá Helper', '☕ You found an iced tea (trà đá): +1 Trà Đá Helper'));
+      toast(L('☕ Nhặt được một ly trà đá: +1 ☕', '☕ You found a glass of iced tea: +1 ☕'));
       return;
     }
     d().collected[item.id] = true;
@@ -524,7 +524,7 @@
     if (!isVi && turn.vi) {
       translateBtn = el('button', {
         class: 'btn-action small', type: 'button', disabled: d().tea < 1,
-        title: L('Phrase Translator: dịch cả câu kèm âm thanh, tốn 1 cốc Trà Đá', 'Phrase Translator: translates the whole line with audio, costs 1 cup of Trà Đá'),
+        title: L('Phrase Translator: dịch cả câu kèm âm thanh, tốn 1 ly trà đá', 'Phrase Translator: translates the whole line with audio, costs 1 cup of iced tea'),
         onclick: () => {
           if (!useTea(1)) return;
           d().stats.translations += 1;
@@ -535,7 +535,7 @@
           translateBtn.textContent = L('☕ Đã dịch', '☕ Translated');
           C.speak(turn.text, { ...voiceOf(ch), rate: 0.78 });
         },
-      }, d().tea < 1 ? L('☕ Hết Trà Đá', '☕ Out of Trà Đá') : L('💡 Dịch câu (−1☕)', '💡 Translate (−1☕)'));
+      }, d().tea < 1 ? L('☕ Hết trà đá', '☕ No iced tea left') : L('💡 Dịch câu (−1☕)', '💡 Translate (−1☕)'));
     }
     if (!isVi) d().stats.linesSeen += 1;
     const feedback = el('div', { class: 'feedback', 'aria-live': 'polite' });
@@ -749,7 +749,7 @@
           helperBox.hidden = false;
           helperBtn.remove();
         },
-      }, d().tea >= cost ? L(`💡 Dùng Trà Đá Helper (−${cost}☕)`, `💡 Use Trà Đá Helper (−${cost}☕)`) : L('☕ Hết Trà Đá', '☕ Out of Trà Đá'));
+      }, d().tea >= cost ? L(`💡 Gợi ý (−${cost}☕)`, `💡 Hint (−${cost}☕)`) : L('☕ Hết trà đá', '☕ No iced tea left'));
     }
     area.addEventListener('input', () => {
       check.disabled = !area.value.trim();
@@ -1330,7 +1330,7 @@
       if (outfit) items.push(el('li', {}, `👘 New outfit: ${outfitName(outfit)}`));
       if (r.tea) {
         const got = store.addTea(r.tea);
-        if (got) items.push(el('li', {}, `☕ +${got} Trà Đá Helper`));
+        if (got) items.push(el('li', {}, `☕ +${got} iced tea`));
       }
       items.push(el('li', {}, '🧊 Iced-tea stall: +1 refill'));
     }
@@ -1703,7 +1703,7 @@
               const outfit = allBooklets ? unlockOutfit('red') : null;
               if (outfit) save();
               done.replaceChildren(...[
-                el('p', { class: 'notice good' }, L('🎉 Bạn đã nắm vững Booklet này! +1 ☕ Trà Đá Helper', '🎉 You mastered this Booklet! +1 ☕ Trà Đá Helper')),
+                el('p', { class: 'notice good' }, L('🎉 Bạn đã nắm vững Booklet này! +1 ☕ trà đá', '🎉 You mastered this Booklet! +1 ☕ iced tea')),
                 outfit ? el('p', { class: 'notice good' }, `${L('👘 Làm đúng cả 5 Booklet! Trang phục mới', '👘 All 5 Booklets mastered! New outfit')}: ${outfitName(outfit)}`) : null,
                 outfit ? el('button', { class: 'btn-action small', type: 'button', onclick: () => { wear(outfit.id); toast(`${L('👘 Đang mặc', '👘 Wearing')}: ${outfitName(outfit)}`); } }, `${L('Mặc', 'Wear')} ${outfitName(outfit)}`) : null,
               ].filter(Boolean));
@@ -1735,7 +1735,7 @@
     const here = atHall || engine.nearHall();
     const doneCount = questsDone();
     openSheet(L('⚔️ Đấu trường Boss · Hội An Quán', '⚔️ Boss Arena · Hoi An Assembly Hall'),
-      el('p', { class: 'muted' }, L('Các dạng bài khó trên Portal hoá thành Boss. Trả lời đúng để tấn công, sai bị mất tim. Đúng 3 câu liên tiếp ra đòn chí mạng! Thắng Boss được thưởng Trà Đá.', 'The hardest Portal exercises have turned into Bosses. Answer correctly to attack; a wrong answer costs a heart. Three in a row is a critical hit! Beating a Boss refills your Trà Đá.')),
+      el('p', { class: 'muted' }, L('Các dạng bài khó trên Portal hoá thành Boss. Trả lời đúng để tấn công, sai bị mất tim. Đúng 3 câu liên tiếp ra đòn chí mạng! Thắng Boss được thưởng trà đá.', 'The hardest Portal exercises have turned into Bosses. Answer correctly to attack; a wrong answer costs a heart. Three in a row is a critical hit! Beating a Boss gives you more iced tea.')),
       here ? null : el('div', { class: 'notice' },
         L('🏛️ Chỉ khiêu chiến Boss được bên trong Hội An Quán (Quảng trường Hội An Quán). ', '🏛️ Bosses can only be challenged inside the Hoi An Assembly Hall (Assembly Hall Square). '),
         el('button', {
@@ -1924,9 +1924,9 @@
         d().xp += 20;
         items.push(el('li', {}, L('⭐ +20 XP (thắng lại)', '⭐ +20 XP (rematch win)')));
       }
-      // Thắng Boss (bài tập trên Portal) là cách nạp lại Trà Đá Helper
+      // Thắng Boss (bài tập trên Portal) là một cách nạp thêm trà đá
       const got = store.addTea(r.tea || 1);
-      if (got) items.push(el('li', {}, `☕ +${got} Trà Đá Helper`));
+      if (got) items.push(el('li', {}, `☕ +${got} iced tea`));
     } else {
       C.sfx('defeat');
     }
@@ -2003,7 +2003,7 @@
         stat(L('từ Unknown', 'Unknown words'), a.unknown),
         stat(L('lần chạm khám phá', 'things poked'), s.pokes),
         stat(L('câu đã dịch (☕)', 'lines translated (☕)'), s.translations),
-        stat(L('ly trà đá đã nhặt', 'iced teas found'), `${s.teas}/${teaTotal}`),
+        stat(L('ly trà đá đã nhặt', 'iced tea found'), `${s.teas}/${teaTotal}`),
         stat(L('đúng ngay lần đầu', 'right on the first try'), turns ? `${Math.round((s.firstTry / turns) * 100)}%` : '–'),
         stat(L('lượt nói / gõ thay', 'spoken / typed turns'), `${s.voice} / ${s.typed}`),
         stat('suggestions used', s.suggestion || 0),
@@ -2222,7 +2222,7 @@
                 : el('span', { class: 'ml-mark', 'aria-label': 'Done' }, '✓'));
         }),
         el('li', { class: 'ceremony' }, el('span', { class: 'jl', 'aria-hidden': 'true' }, '🌙'), el('span', { class: 'ml-text' }, 'Award ceremony · Assembly Hall Square'))),
-      d().ceremony ? null : el('p', { class: 'muted' }, '☕ Need Trà Đá? Iced-tea stall, Assembly Hall Square.'),
+      d().ceremony ? null : el('p', { class: 'muted' }, '☕ Need more iced tea? Iced-tea stall, Assembly Hall Square.'),
       el('div', { class: 'action-bar' },
         el('button', { class: 'btn-action', type: 'button', onclick: closeQuest }, 'Close'),
         d().ceremony
@@ -2241,7 +2241,7 @@
     const stall = (...body) => dialog(el('img', { src: 'assets/items/iced_tea.webp', alt: '' }), L('Quầy Trà Đá', 'Iced-Tea Stall'), role, ...body,
       el('div', { class: 'action-bar' }, el('button', { class: 'btn-action btn-primary', type: 'button', onclick: closeQuest }, L('Đóng', 'Close'))));
     if (d().tea >= store.TEA_MAX) {
-      toast(L('☕ Trà Đá Helper đang đầy. Hẹn bạn lần sau nhé!', '☕ Your Trà Đá Helper is full. See you next time!'));
+      toast(L('☕ Các ly trà đá đã đầy. Hẹn bạn lần sau nhé!', '☕ Your cups are full. See you next time!'));
       return;
     }
     if (left <= 0) {
@@ -2346,7 +2346,7 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
 <h3>${L('Thống kê', 'Statistics')}</h3>
 <ul>
 <li>${L('Lần chạm khám phá', 'Things poked')}: ${s.pokes}</li>
-<li>${L('Câu đã dịch bằng Trà Đá', 'Lines translated with Trà Đá')}: ${s.translations}/${s.linesSeen}</li>
+<li>${L('Câu đã dịch bằng trà đá', 'Lines translated with iced tea')}: ${s.translations}/${s.linesSeen}</li>
 <li>${L('Đúng ngay lần đầu', 'Right on the first try')}: ${turns ? `${Math.round((s.firstTry / turns) * 100)}% (${s.firstTry}/${turns})` : '–'}</li>
 <li>${L('Lượt nói / gõ thay', 'Spoken / typed turns')}: ${s.voice} / ${s.typed}</li>
 <li>Suggestions used: ${s.suggestion || 0}</li>
@@ -2382,8 +2382,8 @@ ${table([L('Từ', 'Word'), L('Nghĩa', 'Meaning'), L('Lần gắn Unknown', 'Ta
     home: ['Trang chủ', 'Home'],
     hud: ['Tiến độ', 'Progress'],
     teaTip: [
-      'Trà Đá Helper: dùng để dịch cả câu và mở gợi ý. Nhặt ly trà đá, làm đúng Booklet, thắng Boss hoặc ghé quầy Trà Đá để nạp lại.',
-      'Trà Đá Helper: spend cups to translate a whole line or open a hint. Refill by finding iced teas, mastering Booklets, beating Bosses or visiting the iced-tea stall.',
+      'Trà đá: dùng một ly để mở gợi ý hoặc dịch một câu. Nhặt ly trà đá, làm đúng Booklet, thắng Boss hoặc ghé quầy Trà Đá để có thêm.',
+      'Iced tea: spend a cup to open a hint or translate a line. Get more by finding iced tea around town, mastering Booklets, beating Bosses or visiting the iced-tea stall.',
     ],
     bookletsTip: ['Booklets ngữ pháp đã tìm', 'Grammar Booklets found'],
     lanternsTip: ['Đèn lồng trên cổng Đêm hội: mỗi nhiệm vụ xong thắp một đèn', 'Heritage Night gate lanterns: each completed mission lights one'],

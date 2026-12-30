@@ -254,7 +254,7 @@
         modeBadge.textContent = '📖 Luyện Tập Tự Do (Xem Giải Thích Tức Thì)';
         modeBadge.className = 'tag tag-warning';
       } else {
-        modeBadge.textContent = '⏱️ Thi Thử Tính Giờ (60 Phút)';
+        modeBadge.textContent = `⏱️ Thi Thử Tính Giờ (${currentTest.timeLimit || 60} Phút)`;
         modeBadge.className = 'tag tag-success';
       }
     }
@@ -427,14 +427,17 @@
     const mainTitleEl = document.getElementById('passageMainTitle');
     if (mainTitleEl) mainTitleEl.textContent = 'Phần Câu Hỏi Độc Lập';
 
+    const arrNums = currentTest ? currentTest.questions.filter(x => !x.passage && x.num > 10).map(x => x.num) : [];
+    const arrRangeText = arrNums.length ? `${arrNums[0]} – ${arrNums[arrNums.length - 1]}` : '22 – 26';
+
     const rangeEl = document.getElementById('passageRangeTag');
-    if (rangeEl) rangeEl.textContent = `Câu ${q ? q.num : '22 – 26'}`;
+    if (rangeEl) rangeEl.textContent = `Câu ${q ? q.num : arrRangeText}`;
 
     contentContainer.innerHTML = `
       <div class="passage-empty-card">
         <div class="empty-icon">🧩</div>
         <h4>Câu Hỏi Sắp Xếp Trật Tự &amp; Hội Thoại</h4>
-        <div class="empty-badge">Câu 22 – 26 • Trắc nghiệm độc lập</div>
+        <div class="empty-badge">Câu ${arrRangeText} • Trắc nghiệm độc lập</div>
         <p>Các câu hỏi phần này không sử dụng bài đọc dài. Mỗi câu có tập hợp các câu văn riêng biệt (a, b, c, d...) cần được sắp xếp theo logic chuẩn.</p>
         <div class="empty-tip">💡 Gợi ý: Hãy đọc kỹ liên từ nối (for example, however, therefore) và đại từ chỉ định để tìm câu mở đầu phù hợp!</div>
       </div>
@@ -451,8 +454,8 @@
     lines.forEach((line, i) => {
       const isItem = /^[a-hA-H]\.\s/.test(line) || /^\(\d{1,2}\)\s*[A-Z]/.test(line);
       const last = blocks[blocks.length - 1];
-      // Ignore inline markup ([/u], [/b], a trailing [IV]) when checking how the previous line ended
-      const prevPlain = prevLine.replace(/\[\/?[ub]\]/g, '').replace(/\s*\[(?:I|II|III|IV)\]$/, '');
+      // Ignore inline markup ([/u], [/b], a trailing [IV] / [A]-[D]) when checking how the previous line ended
+      const prevPlain = prevLine.replace(/\[\/?[ub]\]/g, '').replace(/\s*\[(?:I|II|III|IV|A|B|C|D)\]$/, '');
       const prevEnded = !last || /[.!?:]["'”’]?$/.test(prevPlain);
       // Headings: ALL CAPS, or a short standalone line followed by a new sentence ("The Video Loggers")
       const isTitle = (line.length < 100 && /[A-Z]{3}/.test(line) && line === line.toUpperCase()) ||
@@ -492,7 +495,7 @@
       // Inline markup: "(14)" gap markers become badges that jump to their question;
       // [u]...[/u] underlines and [b]...[/b] bolds text that questions refer to;
       // [I]–[IV] mark sentence-insertion positions
-      block.text.split(/(\(\s?\d{1,2}\s?\)|\[u\][\s\S]*?\[\/u\]|\[b\][\s\S]*?\[\/b\]|\[(?:I|II|III|IV)\])/).forEach(part => {
+      block.text.split(/(\(\s?\d{1,2}\s?\)|\[u\][\s\S]*?\[\/u\]|\[b\][\s\S]*?\[\/b\]|\[(?:I|II|III|IV|A|B|C|D)\])/).forEach(part => {
         const m = part.match(/^\(\s?(\d{1,2})\s?\)$/);
         const num = m ? parseInt(m[1], 10) : NaN;
         const styled = part.match(/^\[(u|b)\]([\s\S]*)\[\/\1\]$/);
@@ -500,7 +503,7 @@
           const tag = document.createElement(styled[1] === 'u' ? 'u' : 'strong');
           tag.textContent = styled[2];
           el.appendChild(tag);
-        } else if (/^\[(I|II|III|IV)\]$/.test(part)) {
+        } else if (/^\[(?:I|II|III|IV|A|B|C|D)\]$/.test(part)) {
           const marker = document.createElement('span');
           marker.className = 'passage-marker';
           marker.textContent = part;
@@ -743,7 +746,7 @@
                 <div class="qr-drawer" id="qr_drawer_${q.id}" style="display:none;">
                   <div class="qr-drawer-inner">
                     <img class="qr-code-img" src="${q.audio.qrImage}" alt="QR Code">
-                    <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">Quét mã QR để nghe bằng điện thoại</div>
+                    <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:4px;">Quét mã QR để nghe bằng điện thoại${q.audio.driveUrl ? ` • <a href="${q.audio.driveUrl}" target="_blank" rel="noopener" style="color:var(--accent-primary); text-decoration:underline;">Mở Google Drive</a>` : ''}</div>
                   </div>
                 </div>
               ` : ''}
@@ -807,7 +810,7 @@
               <span>💡 Lời Giải Chi Tiết</span>
               <span style="font-size:0.8rem; color:var(--text-secondary);">(Đáp án chuẩn: <strong>${q.answer}</strong>)</span>
             </div>
-            <div style="color:var(--text-primary); white-space:pre-line;">${q.explanation}</div>
+            <div style="color:var(--text-primary); white-space:pre-line;">${markup(q.explanation)}</div>
           </div>
         `;
       }
@@ -1045,7 +1048,7 @@
           <span>💡 Lời Giải Chi Tiết</span>
           <span style="font-size:0.8rem; color:var(--text-secondary);">(Đáp án chuẩn: <strong>${q.answer}</strong>)</span>
         </div>
-        <div style="color:var(--text-primary); white-space:pre-line;">${q.explanation}</div>
+        <div style="color:var(--text-primary); white-space:pre-line;">${markup(q.explanation)}</div>
       `;
     }
   }
